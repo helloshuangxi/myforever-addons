@@ -149,6 +149,8 @@ public sealed class BehaviorDataService(string stateDirectory)
                 PathSafety.AssertNoLinks(current);
                 if (Path.GetFileName(current).Equals("SavedVariables", StringComparison.OrdinalIgnoreCase))
                 {
+                    // MyForeverCoachDB is per character. The account-level file stores MyForeverStyleDB.
+                    if (depth != 4) continue;
                     var candidate = Path.Combine(current, "MyForeverCoach.lua");
                     if (File.Exists(candidate))
                     {

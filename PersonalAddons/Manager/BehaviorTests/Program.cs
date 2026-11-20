@@ -100,6 +100,18 @@ try
         Assert(result.LatestSavedAt.HasValue);
     });
 
+    await Test("账户级同名样式配置不会被扫描为角色行为存档", async () =>
+    {
+        var game = Game();
+        Write(game, Modern());
+        var accountSettings = Path.Combine(game, "WTF", "Account", "FixtureAccount", "SavedVariables");
+        Directory.CreateDirectory(accountSettings);
+        File.WriteAllText(Path.Combine(accountSettings, "MyForeverCoach.lua"), "MyForeverStyleDB = {}\n");
+        var dashboard = await new BehaviorDataService(State()).RefreshAsync(game);
+        Equal(5L, OneDay(dashboard).Counts.CastSuccesses);
+        Assert(!dashboard.Notices.Any(notice => notice.Contains("无法安全读取", StringComparison.Ordinal)));
+    });
+
     await Test("重复刷新和服务重启均不重复累加", async () =>
     {
         var game = Game(); var state = State(); Write(game, Modern());
@@ -467,8 +479,9 @@ try
         day.Zones.AddRange(zones);
         return day;
     }
-    bool Has(BehaviorAnalysis analysis, string title) => analysis.Insights.Any(i => i.Title == title);
-    BehaviorInsight Find(BehaviorAnalysis analysis, string title) => analysis.Insights.Single(i => i.Title == title);
+    var reviewToday = new DateOnly(2026, 11, 18);
+    BehaviorAnalysis Review(BehaviorRange range, params BehaviorDay[] days) =>
+        BehaviorInsights.Analyze([new BehaviorCharacter { Days = [.. days] }], reviewToday, range);
 
     await Test("区域经验/死亡/战斗与中断次数从 0.2.1 日记录导入，旧日记录不标为区域明细", async () =>
     {
@@ -488,65 +501,81 @@ try
         Equal(0L, old.Zones.Single().XpGained);
     });
 
-    await Test("规则分析：样本不足只提示积累记录，不给结论", async () =>
+    await Test("复盘：最近七天含今天；两个对照周期等长并排除今天", async () =>
     {
-        var analysis = BehaviorInsights.Analyze([Synthetic("2026-11-11", 10.0 / 60, 2, 0, 100)], null);
-        Assert(Has(analysis, "记录还比较少") && Find(analysis, "记录还比较少").LowSample);
-        Assert(!Has(analysis, "死亡偏多") && !Has(analysis, "零死亡"));
-        Assert(analysis.Current.DeathsPer100Combats is null, "fewer than 10 combats has no death rate");
-        Assert(analysis.Current.CastFailureRate is null, "no casts has no failure rate");
+        var analysis = Review(BehaviorRange.LastSevenDays,
+            Synthetic("2026-11-19", 1, 5, 0, 9999),
+            Synthetic("2026-11-18", 1, 5, 1, 1000),
+            Synthetic("2026-11-17", 0.5, 5, 0, 2000),
+            Synthetic("2026-11-11", 0.5, 5, 0, 3000),
+            Synthetic("2026-11-10", 0.5, 5, 0, 4000),
+            Synthetic("2026-11-04", 0.5, 5, 0, 5000),
+            Synthetic("2026-11-03", 1, 5, 0, 6000));
+        Equal(new DateOnly(2026, 11, 12), analysis.Start!.Value);
+        Equal(3000L, analysis.Current.XpGained);
+        Equal(1L, analysis.Daily[0].Stats.Deaths);
+        Equal(2, analysis.Daily.Count);
+        var comparison = analysis.Comparison!;
+        Equal(new DateOnly(2026, 11, 11), comparison.CurrentStart);
+        Equal(new DateOnly(2026, 11, 4), comparison.PreviousStart);
+        Equal(5000L, comparison.Current.XpGained);
+        Equal(9000L, comparison.Previous.XpGained);
+        Assert(comparison.CanCompareRates);
+        Close(5000, comparison.Current.XpPerHour ?? -1);
         await Task.CompletedTask;
     });
 
-    await Test("规则分析：死亡偏多和技能失败附带数字并排在前面，不使用误操作或挂机措辞", async () =>
+    await Test("复盘：月度对照跨月正确，记录缺口或单日样本保留总数并隐藏速率", async () =>
     {
-        var analysis = BehaviorInsights.Analyze([Synthetic("2026-11-11", 2, 40, 6, 20000, 30, 15, 1)], null);
-        var deaths = Find(analysis, "死亡偏多");
-        Equal(InsightTone.Attention, deaths.Tone);
-        Assert(deaths.Evidence.Contains("40 场战斗、6 次死亡", StringComparison.Ordinal) && deaths.Evidence.Contains("15", StringComparison.Ordinal), deaths.Evidence);
-        var spells = Find(analysis, "部分技能失败事件较多");
-        Assert(spells.Evidence.Contains("圣光术 失败 15/45（33%）", StringComparison.Ordinal), spells.Evidence);
-        Equal(InsightTone.Attention, analysis.Insights[0].Tone);
-        foreach (var insight in analysis.Insights)
-            Assert(!(insight.Title + insight.Evidence + insight.Suggestion).Contains("误操作", StringComparison.Ordinal)
-                && !(insight.Title + insight.Evidence + insight.Suggestion).Contains("挂机", StringComparison.Ordinal), insight.Title);
-        Close(15, analysis.Current.DeathsPer100Combats ?? -1);
-        Close(10000, analysis.Current.XpPerHour ?? -1);
-        Close(1.0 / 3, analysis.Current.CastFailureRate ?? -1);
+        var partial = Synthetic("2026-11-15", 1, 6, 2, 4000);
+        partial.IsPartial = true;
+        var analysis = Review(BehaviorRange.LastThirtyDays, partial, Synthetic("2026-10-19", 1, 8, 0, 6000),
+            Synthetic("2026-10-18", 2, 10, 0, 1000), Synthetic("2026-09-19", 1, 2, 0, 2000));
+        var comparison = analysis.Comparison!;
+        Equal(new DateOnly(2026, 10, 19), comparison.CurrentStart);
+        Equal(new DateOnly(2026, 9, 19), comparison.PreviousStart);
+        Assert(!comparison.CanCompareRates);
+        Equal(10000L, comparison.Current.XpGained);
+        Equal(3000L, comparison.Previous.XpGained);
+        Assert(comparison.Current.XpPerHour is null);
+        var sparse = Review(BehaviorRange.LastSevenDays, Synthetic("2026-11-16", 2, 5, 0, 1000));
+        Assert(!sparse.Comparison!.CanCompareRates);
+        Equal(0, sparse.Comparison.Previous.ActiveDays);
         await Task.CompletedTask;
     });
 
-    await Test("规则分析：与上一周期对比和零死亡", async () =>
+    await Test("复盘：多角色同日合并；今日、全量和多角色不提供周期速率", async () =>
     {
-        var current = new[] { Synthetic("2026-11-11", 2, 40, 0, 30000) };
-        var previous = new[] { Synthetic("2026-11-04", 2, 40, 0, 20000) };
-        var analysis = BehaviorInsights.Analyze(current, previous, "最近 7 天", "前 7 天");
-        var better = Find(analysis, "练级效率提升");
-        Assert(better.Evidence.Contains("10,000 → 15,000", StringComparison.Ordinal) && better.Evidence.Contains("+50%", StringComparison.Ordinal), better.Evidence);
-        Assert(Has(analysis, "零死亡"));
-        Assert(!Has(analysis, "练级效率下降"));
-        var worse = BehaviorInsights.Analyze(previous, current, "最近 7 天", "前 7 天");
-        Assert(Has(worse, "练级效率下降"));
-        var shortPrevious = BehaviorInsights.Analyze(current, [Synthetic("2026-11-04", 0.5, 10, 0, 1000)], "最近 7 天", "前 7 天");
-        Assert(!Has(shortPrevious, "练级效率提升"), "a comparison period under one hour is not compared");
-        var faster = BehaviorInsights.Analyze([Synthetic("2026-11-11", 2, 40, 0, 20000)], [Synthetic("2026-11-04", 2, 20, 0, 20000)]);
-        Assert(!Find(faster, "单场战斗更快").Suggestion.Contains("击杀速度提升", StringComparison.Ordinal), "completed combat is not a kill counter");
+        var one = Synthetic("2026-11-18", 2, 10, 0, 0);
+        var two = Synthetic("2026-11-18", 1, 5, 1, 3000, 8, 6, 2);
+        var analysis = BehaviorInsights.Analyze([new() { Days = [one] }, new() { Days = [two] }], reviewToday, BehaviorRange.LastSevenDays);
+        Equal(1, analysis.Current.ActiveDays);
+        Equal(3000L, analysis.Daily.Single().Stats.XpGained);
+        Equal(15L, analysis.Current.CombatEntries);
+        Equal(6L, analysis.Spells.Single().Failures);
+        Assert(analysis.Comparison is null);
+        Assert(Review(BehaviorRange.Today, one).Comparison is null);
+        Assert(Review(BehaviorRange.All, one).Comparison is null);
+        Assert(Review(BehaviorRange.Today, one).Current.XpPerHour is null);
+        Equal(0, Review(BehaviorRange.Today, Synthetic("2026-11-17", 2, 5, 0, 1000)).Daily.Count);
         await Task.CompletedTask;
     });
 
-    await Test("规则分析：区域效率只用完整区域明细的日期", async () =>
+    await Test("复盘：区域停留保留旧记录，经验和死亡只取新版明细，包括瞬时事件", async () =>
     {
-        BehaviorZone Zone(long id, string name, double hours, long xp, long deaths = 0) =>
-            new() { MapId = id, Name = name, Seconds = hours * 3600, Visits = 1, XpGained = xp, Deaths = deaths };
-        var detail = Synthetic("2026-11-11", 2, 40, 0, 40000, detail: true, zones: [Zone(1426, "丹莫罗", 1, 30000), Zone(1429, "艾尔文森林", 1, 10000)]);
-        var analysis = BehaviorInsights.Analyze([detail], null);
+        BehaviorZone Zone(double seconds, long xp, long deaths) =>
+            new() { MapId = 1426, Name = "丹莫罗", Seconds = seconds, Visits = 1, XpGained = xp, Deaths = deaths };
+        var modern = Synthetic("2026-11-11", 1, 3, 1, 4000, detail: true, zones: [Zone(0, 4000, 1)]);
+        var old = Synthetic("2026-11-10", 1, 3, 2, 1000, detail: false, zones: [Zone(300, 1000, 2)]);
+        var analysis = Review(BehaviorRange.All, modern, old);
+        var zone = analysis.Zones.Single();
         Equal(1, analysis.ZoneDetailDays);
-        Close(30000, analysis.Zones.Single(z => z.MapId == 1426).XpPerHour ?? -1);
-        Assert(Find(analysis, "不同区域的练级效率差别明显").Evidence.Contains("丹莫罗 每小时约 30,000 经验", StringComparison.Ordinal));
-        var legacy = Synthetic("2026-11-11", 2, 40, 0, 40000, detail: false, zones: [Zone(1426, "丹莫罗", 1, 30000), Zone(1429, "艾尔文森林", 1, 10000)]);
-        var old = BehaviorInsights.Analyze([legacy], null);
-        Equal(0, old.ZoneDetailDays);
-        Assert(old.Zones.All(z => z.XpPerHour is null) && !Has(old, "不同区域的练级效率差别明显"), "zones without detail must not be compared");
+        Assert(zone.HasDetail);
+        Close(300, zone.Seconds);
+        Close(0, zone.DetailSeconds);
+        Equal(4000L, zone.XpGained);
+        Equal(1L, zone.Deaths);
+        Assert(!Review(BehaviorRange.All, old).Zones.Single().HasDetail);
         await Task.CompletedTask;
     });
 
@@ -555,7 +584,7 @@ try
         var game = Game(); Write(game, Modern());
         var dashboard = await new BehaviorDataService(State()).RefreshAsync(game);
         var character = dashboard.Characters.Single();
-        var analysis = BehaviorInsights.Analyze(character.Days, null, "全部日期");
+        var analysis = BehaviorInsights.Analyze([character], reviewToday, BehaviorRange.All);
         var question = "为什么\u0007我练级慢" + new string('慢', 400);
         var summary = BehaviorAiCoach.BuildSummary(analysis, dashboard.Characters, question);
         foreach (var token in new[] { suiteDirectory, game, "FixtureAccount", "FixtureRealm", "FixtureCharacter", character.Id, "WTF", "SavedVariables" })

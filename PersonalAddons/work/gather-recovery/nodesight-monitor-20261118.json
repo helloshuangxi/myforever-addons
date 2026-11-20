@@ -1,0 +1,180 @@
+{
+  "automation_id": "nodesight",
+  "triggeredAt": "2026-11-18T01:55:20.799Z",
+  "checkedAt": "2026-11-18T02:00:45.410987+00:00",
+  "localDate": "2026-11-18",
+  "timezone": "Asia/Shanghai",
+  "comparedWith": [
+    "nodesight-monitor-20261117.json",
+    "../professions-upstream-20261113/UPSTREAM.json"
+  ],
+  "github": {
+    "release": "v3.2.1",
+    "releasePublishedAt": "2026-11-17T22:02:07Z",
+    "releaseUrl": "https://github.com/Krelock/NodeSight/releases/tag/v3.2.1",
+    "mainCommit": "887695499eec11495311ee73e628d5ee2a043959",
+    "tagCommit": "887695499eec11495311ee73e628d5ee2a043959",
+    "mainTagSame": true,
+    "tocVersion": "3.2.1",
+    "tocInterface": 16001,
+    "newCommits": [
+      {
+        "sha": "887695499eec11495311ee73e628d5ee2a043959",
+        "message": "NodeSight 3.2.1",
+        "date": "2026-11-17T07:25:57Z"
+      },
+      {
+        "sha": "a48ec3e9a8ebe6c059100347830eb93acb9c386b",
+        "message": "NodeSight Sparkles 1.4.0",
+        "date": "2026-11-17T03:33:42Z"
+      },
+      {
+        "sha": "daaecc240cdc032a7621d01bc251df4eff75b864",
+        "message": "NodeSight 3.2.0",
+        "date": "2026-11-17T03:33:41Z"
+      },
+      {
+        "sha": "9937371f67e89152befb2e2b5355168aa6584da9",
+        "message": "Merge pull request #22 from foksgaming22-droid/step4-faint\n\nCollecting: remember where herbs and ore were gathered",
+        "date": "2026-11-17T02:58:03Z"
+      },
+      {
+        "sha": "fb04af415d844f25052134552ac1a148af997f65",
+        "message": "NodeSight Sparkles 1.4.0",
+        "date": "2026-11-17T02:57:21Z"
+      },
+      {
+        "sha": "848be791c78df544f49dd6641a9cb4cc0e73a62e",
+        "message": "NodeSight 3.2.0",
+        "date": "2026-11-17T02:57:21Z"
+      },
+      {
+        "sha": "1a9894d507a8fcfd57dde2b547c72ec7e3c163ec",
+        "message": "Merge main into Collecting",
+        "date": "2026-11-17T02:57:13Z"
+      }
+    ]
+  },
+  "curseforge": {
+    "version": "3.2.1",
+    "fileId": 9661569,
+    "type": "Release",
+    "siteDisplayDate": "2026-11-17",
+    "client": "WoW Forever1.60.1",
+    "url": "https://www.curseforge.com/wow/addons/node-sight/files/9661569",
+    "independentlyCheckedBy": "readonly_cf_agent",
+    "sourcePackageDownloadedOrAudited": false
+  },
+  "actionableCompatibilityReferences": {
+    "secondGatheringSkillLines": {
+      "source": "https://github.com/Krelock/NodeSight/blob/887695499eec11495311ee73e628d5ee2a043959/Names.lua#L80-L90",
+      "fallbackIds": {
+        "Herbalism": [
+          182,
+          2944
+        ],
+        "Mining": [
+          186,
+          2946
+        ],
+        "Skinning": [
+          393,
+          2947
+        ]
+      },
+      "behavior": "Only when old-line result is public nil, query second line; secret results remain guarded. Fixes incorrect profession absence in nearby sparkle filtering.",
+      "localReadOnlyFinding": "API.lua still only lists/queries182/186/393 and retains original IDs; no2944/2946/2947 normalization or localized-name normalization in read path; conditional risk if client returns only second line. API source matches old manifest, so static finding has bounded provenance.",
+      "notProven": "Not the proven cause of this character failing; no new skill-interface or game test."
+    },
+    "interactConflictDiagnosis": {
+      "source": "https://github.com/Krelock/NodeSight/blob/887695499eec11495311ee73e628d5ee2a043959/Sparkles.lua#L1748-L1774",
+      "upstreamBehavior": "Reapply selected owned-needed CVar after external change; a repeated change inside10sec is left alone/reported; explicit Interact Key/town/corpse exceptions remain.",
+      "newWarnings": "Explain combat/town/profession/instance/refused-setting conditions in sparkle window.",
+      "localReadOnlyFinding": "Local GatherSparkles intentionally releases ownership and persists override on first external change; does not auto-reapply, off/on explicitly clears overrides. Existing tests cover the ownership policy, not run in this heartbeat.",
+      "recommendedScope": "Useful conflict diagnostics/explicit recovery reference; do not automatically copy aggressive reapply or overwrite user/other-addon ownership."
+    }
+  },
+  "methodAssessment": {
+    "pinnedCoreUrl": "https://github.com/Krelock/NodeSight/blob/887695499eec11495311ee73e628d5ee2a043959/NodeSight.lua#L338-L342",
+    "GetSymbols": "still returns empty table",
+    "RegisterCallback": "still no-op",
+    "minimapNameRecoveryFound": false,
+    "independentFreshResourceFeedFound": false,
+    "collecting": "Released Beta default off: after successful gathering cast and game-object loot, store player position and draw historical world/minimap icons. No current-presence check or fresh minimap source.",
+    "collectSource": "https://github.com/Krelock/NodeSight/blob/887695499eec11495311ee73e628d5ee2a043959/Collect.lua#L99-L140",
+    "pr22": {
+      "merged": true,
+      "state": "closed",
+      "head": "fb04af415d844f25052134552ac1a148af997f65",
+      "mergedAt": "2026-11-17T02:58:04Z"
+    },
+    "cultivation": "Now advertised in3.2.x, opt-in Tauren near-herb eligibility; not an ore-name reader or independent resource feed."
+  },
+  "localBaseline": {
+    "version": "0.4.7-dev.22",
+    "runtimeRecord": "../professions-upstream-20261113/runtime-dev22.json",
+    "lastVerifiedBuild": "70938",
+    "lastVerifiedInterface": 16001,
+    "lastObservedState": "restricted/restricted-text after10 samples, no accepted name; native map restored",
+    "freshNearbyAudioRightMouseVisualAcceptance": "still pending, not retested by heartbeat",
+    "overall": "NOT_ACCEPTED",
+    "releaseAllowed": false,
+    "scope": "Last independently verified runtime, not a current-disk or newly tested statement",
+    "lastVerifiedRecordDate": "2026-11-13"
+  },
+  "currentDiskCaution": {
+    "tocLabel": "0.4.7-dev.22",
+    "sameAsFrozenDev22": false,
+    "readonlyAgentReportedManifestMatch": [
+      "API.lua",
+      "GatherSparkles.lua"
+    ],
+    "readonlyAgentReportedManifestMismatch": [
+      "GatherResources.lua",
+      "GatherAlerts.lua",
+      "Core.lua"
+    ],
+    "finding": "Resources/Alerts include an opaque-name pathway outside recorded frozen dev22. Possibly other-thread WIP; do not revert it or infer installation, authorisation, runtime activation, validation or publication from file contents.",
+    "oldTestCountAppliesToCurrentDisk": false,
+    "currentGameObserved": false
+  },
+  "localAuditReferences": [
+    "API.lua:5-14 and39-70",
+    "GatherSparkles.lua:100-157 and465-467",
+    "PersonalAddons/tests/professions_api_test.lua:25",
+    "PersonalAddons/tests/professions_gather_sparkles_test.lua:223"
+  ],
+  "verification": {
+    "officialGitHubApiNoCache": true,
+    "fixedTagMainSourceReviewed": true,
+    "officialCurseforgeCheckedIndependently": true,
+    "localCodeReadOnly": true,
+    "gameOperated": false,
+    "addonModified": false,
+    "settingsModified": false,
+    "thirdPartyInstalled": false,
+    "thirdPartyExecuted": false,
+    "testsRun": false,
+    "publicZipCreated": false,
+    "websiteChanged": false,
+    "deployed": false,
+    "limitations": [
+      "Static conditional local compatibility gap, not proof of runtime bug cause",
+      "CF package bytes/source not reviewed; fixed GitHub same-version source does not verify package contents",
+      "Current disk drift cannot inherit frozen dev22 checks or gameplay evidence",
+      "No fresh mineral popup/audio/input/map acceptance or publication authorization"
+    ]
+  },
+  "notificationDecision": "NOTIFY",
+  "notificationReason": "New released second-skill-line compatibility fix has a matching conditional gap in local API; upstream conflict diagnosis also useful while preserving different local ownership policy. No minimap recovery claim and no code change.",
+  "automationUpdate": {
+    "needed": true,
+    "reason": "Update latest3.2.1 and released history features, conditional compatibility findings and current-disk drift caution while preserving read-only scope/schedule/thread/publication hold.",
+    "verified": true,
+    "schedulePreserved": true,
+    "threadPreserved": true,
+    "status": "ACTIVE",
+    "readOnlyPreserved": true,
+    "publicationHoldPreserved": true
+  }
+}

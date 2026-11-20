@@ -1,6 +1,6 @@
 # 我的无限插件下载与更新网站
 
-> **2026-11-17 当前生产快照为 `PersonalAddons/work/navigator-0.7.0-site`，发布号 `20261117T034754Z`。** 世界向导 0.7.0 与桌面管理器 0.6.0 同步上线。下一次发布从该快照的 `public/`、`community/`、`ops/` 及 `ops/production-after.json` 开始，先核对远端 current 与所有文件哈希。本目录 `public/` 为历史副本。管理器三平台安装程序与自身更新源由 `ops/sync_manager_installers.py` 生成，世界向导由 `ops/sync_navigator_release.py` 维护。原生客户端问路源码位于公开分支 `codex/navigator-client-bridge`，管理器发版源为 `567895f`，插件为 `3ac5785`。
+> **2026-11-18 当前生产快照为 `PersonalAddons/work/navigator-0.7.1-site`，发布号 `20261118T020837Z`。** 世界向导 0.7.1 与管理器 0.6.2 已同步。下一次发版从该快照的 `public/`、`community/`、`ops/` 和 `ops/production-after.json` 开始，并先核对线上 current。两端源码均在 `codex/navigator-client-bridge` 的 `5154bbf`。本目录 public 为历史副本。
 
 
 > **上一份生产快照（2026-11-16）：`PersonalAddons/work/chat-0.10.2-site`。** Chat 0.10.2 消息右下／回复跟图标已发布并核验；本目录 `public/` 仍是历史副本，不能直接覆盖生产。最新隔离站含所有插件、Manager 0.5.0 与更新 feed。聊天同步支持 `--publish --reuse-current`，部署前核对 current 和 `ops/production-before.json`。最终生产号 `20261115T163629Z`，154 文件全树与完整公网核验通过，52 个旧不可变文件保持。详见该站 `ops/release-chat-0.10.2-validation.json`。

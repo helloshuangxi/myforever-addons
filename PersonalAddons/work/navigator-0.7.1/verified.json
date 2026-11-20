@@ -1,0 +1,11 @@
+{
+  "release": "20261118T020837Z",
+  "game": "0.7.1",
+  "manager": "0.6.2",
+  "files": 192,
+  "unchangedPackages": 61,
+  "httpsChecks": 188,
+  "managerInstallChecks": 71,
+  "duplicateLocalArchiveDownloadStopped": true,
+  "gameplayVerified": false
+}

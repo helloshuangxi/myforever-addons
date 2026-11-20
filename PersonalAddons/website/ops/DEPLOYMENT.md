@@ -306,3 +306,9 @@ Path('ops/live-verification-server.json').write_text(
 ## 2026-11-17 世界向导 0.7.0 与管理器 0.6.0
 
 已部署 `20261117T034754Z`。基于 `20261117T025257Z` 更新 24 项，完整 180 个线上文件与 `PersonalAddons/work/navigator-0.7.0-site/public` 的 SHA-256 对齐。54 个旧不可变文件逐一核验。两款 Mac DMG、Windows Setup 和三平台 Velopack feed 与完整包在同批同步。管理器源提交 `567895f`，游戏端源 `3ac5785`。新增导航 ZIP 637146 字节，SHA-256 为 `313c864d40de97ae6a6264303a8626939f712f44e995b32b590caf8c7f972531`。原生模型实际应答、Lua/C# 双向回放、安装验证和生产文件清单见 `PersonalAddons/work/navigator-0.7.0/`。游戏内角色实际行程待验。
+
+## 2026-11-18 世界向导 0.7.1 与管理器 0.6.2
+
+生产发布号 `20261118T020837Z`，冻结站为 `PersonalAddons/work/navigator-0.7.1-site`。192 份线上文件的 SHA-256 与冻结站一致，61 个旧发行包保持原始哈希。插件 ZIP、三平台安装程序、更新源与校验文件在同一次部署切换。完整公网校验记录在 `PersonalAddons/work/navigator-0.7.1/remote-live-verification.json`，问路回放见同目录 `e2e.json`。
+
+管理器与插件发版源码均为公开分支 `codex/navigator-client-bridge` 提交 `5154bbf`。新版游戏问路使用问题码和答复码在同一会话传递，真实 DeepSeek 答复与隔离桌面控件分别验证。真实角色键盘操作及任务交付待游戏内验证。

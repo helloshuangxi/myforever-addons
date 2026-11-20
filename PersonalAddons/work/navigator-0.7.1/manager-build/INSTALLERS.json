@@ -1,0 +1,39 @@
+{
+  "name": "MyForeverManager",
+  "version": "0.6.2",
+  "candidate": false,
+  "published": false,
+  "velopack": "1.2.161",
+  "package_id": "MyForeverManagerApp",
+  "source_commit": "5154bbfec5066a839590ede96e28127ac70d4441",
+  "source_dirty": false,
+  "artifacts": [
+    {
+      "platform": "osx-arm64",
+      "version": "0.6.2",
+      "installer": "MyForeverManager-0.6.2-Trial-osx-arm64.dmg",
+      "sha256": "30b7797f1f983ae4573a735ee5cfa18c1e35ec3070b3b191f0c4403dbafba8cd",
+      "size_bytes": 50352266,
+      "feed": "updates/osx-arm64",
+      "update_probe_fixture": false
+    },
+    {
+      "platform": "osx-x64",
+      "version": "0.6.2",
+      "installer": "MyForeverManager-0.6.2-Trial-osx-x64.dmg",
+      "sha256": "adeae2855ab9640a9aa0376a93aedfe7f83d099c8abe2c9f0f1ee70d04111135",
+      "size_bytes": 52350554,
+      "feed": "updates/osx-x64",
+      "update_probe_fixture": false
+    },
+    {
+      "platform": "win-x64",
+      "version": "0.6.2",
+      "installer": "MyForeverManager-0.6.2-Trial-win-x64-Setup.exe",
+      "sha256": "f85bf859580d07db5f549a26895c64763c109973096865ebb818f415081b4870",
+      "size_bytes": 53956416,
+      "feed": "updates/win-x64",
+      "update_probe_fixture": false
+    }
+  ]
+}

@@ -24,6 +24,8 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
     private static readonly IBrush WarnText = Brush.Parse("#F2B35C");
     private static readonly IBrush WarnFill = Brush.Parse("#2A2316");
     private static readonly IBrush Warn = WarnText;
+    private static readonly IBrush Positive = Brush.Parse("#70DDB0");
+    private static readonly IBrush PositiveFill = Brush.Parse("#102C26");
     private static readonly TimeSpan DayOffset = TimeSpan.FromHours(8);
     private readonly BehaviorDataService service;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -140,6 +142,7 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
         column.Children.Add(notices);
         column.Children.Add(readInfo);
         column.Children.Add(BuildAiPanel());
+        column.Children.Add(Label("采集时长包含插件观察到的战斗与非战斗时间；战斗次数按进入战斗计算。施法失败只是事件记录，不代表误操作。", 12, color: Muted));
         Content = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         RenderResults();
     }
@@ -284,6 +287,7 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
             ? new[] { characterOptions[character.SelectedIndex - 1] } : characterOptions.ToArray();
         var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(DayOffset).DateTime);
         var analysis = BehaviorInsights.Analyze(chosen, today, (BehaviorRange)Math.Max(0, range.SelectedIndex));
+        var days = chosen.SelectMany(x => x.Days).Where(x => DateOnly.TryParseExact(x.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day <= today && (analysis.Start is null || day >= analysis.Start)).ToList();
         RenderNotices(analysis);
         if (data.Characters.Count == 0)
         {
@@ -326,12 +330,15 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
         dailyCoverage.IsVisible = analysis.Start is { } rangeStart && analysis.Daily.Count < analysis.End.DayNumber - rangeStart.DayNumber + 1;
         dailyCoverage.Text = "仅列出有采集记录的日期。";
         RenderDailyRows();
+        reviewDetails.Children.Add(BuildInsights(analysis, chosen.Length > 1));
         if (analysis.Comparison is { } comparison)
             reviewDetails.Children.Add(BuildComparison(comparison));
         else if (chosen.Length > 1 && range.SelectedIndex is 1 or 2)
             reviewDetails.Children.Add(Label("选择单个角色可查看周期对照。", 13, color: Muted));
+        reviewDetails.Children.Add(BuildEfficiency(analysis));
         reviewDetails.Children.Add(BuildCombat(analysis));
         reviewDetails.Children.Add(BuildZones(analysis));
+        reviewDetails.Children.Add(BuildTrend(days));
         skillDetails.Content = BuildSpells(analysis);
         results.IsVisible = true;
     }
@@ -481,56 +488,179 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
     {
         if (data is null) return;
         const string legacyNotice = "包含旧版已保存片段，时长为片段估算、次数可能不完整；不代表全部游戏行为。";
-        const string partialNotice = "部分统计存在采集中断或字段缺口，请结合日期下的不完整提示查看。";
         const string runningNotice = "游戏运行中：这里显示最近写盘的数据。脱战后输入 /reload 或登出，再刷新可更新统计。";
-        foreach (var message in data.Notices.Where(message => message != legacyNotice && message != partialNotice && message != runningNotice))
-            notices.Children.Add(Label(message, 12, color: WarnText));
+        var messages = data.Notices.Where(x => !string.IsNullOrWhiteSpace(x) && x != legacyNotice && (!data.IsGameRunning || x != runningNotice)).ToList();
+        if (analysis.Current.HasLegacyData)
+            messages.Add(analysis.Current.IsPartial
+                ? "含旧版片段与不完整记录：时长为估算、次数可能遗漏，不能代表全部游戏行为。"
+                : "含旧版已保存片段：时长为估算、次数可能不完整，不能代表全部游戏行为。");
+        else
+        {
+            if (data.Notices.Contains(legacyNotice)) messages.Add("历史归档含旧版片段：时长为估算、次数可能不完整，不能代表全部游戏行为。");
+            if (analysis.Current.IsPartial) messages.Add("当前范围记录不完整，部分行为或时长可能未被采集。");
+        }
         if (analysis.HasDroppedDetails)
-            notices.Children.Add(Label("部分原始事件达到明细容量上限；日累计仍有记录。", 12, color: Muted));
+            messages.Add("部分原始事件明细已达容量上限；新版日累计继续统计。");
+        if (data.LatestSavedAt is { } latestSave && DateTimeOffset.UtcNow - latestSave > TimeSpan.FromDays(1))
+            messages.Add("最近写盘已超过 24 小时，当前显示历史记录。请在游戏写盘后刷新。");
+        var unique = messages.Distinct().ToList();
+        if (unique.Count == 0) return;
+        var details = new StackPanel { Spacing = 8 };
+        details.Children.Add(Label("记录说明", 13, true, WarnText));
+        foreach (var message in unique) details.Children.Add(Label("• " + message, 12, color: WarnText));
+        notices.Children.Add(new Border
+        {
+            Padding = new Thickness(18, 14), CornerRadius = new CornerRadius(9),
+            Background = WarnFill, Child = details
+        });
+    }
+
+    private static Control BuildInsights(BehaviorAnalysis analysis, bool mixedCharacters)
+    {
+        var description = "根据本机统计自动生成，只在样本足够时给出判断；每条都附上所依据的数字。" + (mixedCharacters ? "当前为多个角色合并，选择单个角色可得到更准确的建议。" : "");
+        var panel = Section("关键发现", description);
+        if (analysis.Insights.Count == 0)
+            panel.Children.Add(Label("当前范围没有明显需要注意的地方。继续游戏积累更多记录后，这里会给出对比与建议。", 13, color: Muted));
+        foreach (var insight in analysis.Insights)
+        {
+            var (tag, accent, tint) = insight.Tone switch
+            {
+                InsightTone.Attention => ("需要注意", WarnText, WarnFill),
+                InsightTone.Positive => ("做得好", Positive, PositiveFill),
+                _ => ("参考", Blue, Soft)
+            };
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            header.Children.Add(new Border
+            {
+                Background = accent, CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 2),
+                Child = Label(tag, 12, true, OnAccent), VerticalAlignment = VerticalAlignment.Center
+            });
+            header.Children.Add(Label(insight.Title + (insight.LowSample ? "（样本较少）" : ""), 15, true));
+            var body = new StackPanel { Spacing = 7, Children = { header, Label(insight.Evidence, 13) } };
+            if (insight.Suggestion.Length > 0) body.Children.Add(Label("建议：" + insight.Suggestion, 13, color: Muted));
+            panel.Children.Add(new Border
+            {
+                Background = tint, BorderBrush = accent, BorderThickness = new Thickness(4, 0, 0, 0),
+                CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 12), Child = body
+            });
+        }
+        return Surface(panel);
+    }
+
+    private static Control BuildTrend(List<BehaviorDay> days)
+    {
+        var daily = days.GroupBy(x => x.Date).OrderByDescending(x => x.Key).Select(x => new
+        {
+            Date = x.Key, Seconds = x.Sum(d => d.Counts.CollectedSeconds), Combat = x.Sum(d => d.Counts.CombatEntries), Casts = x.Sum(d => d.Counts.CastSuccesses)
+        }).ToList();
+        var panel = Section("每日趋势", $"{daily.Count} 个有记录的日期 · 按采集时长显示条形，数字为实际统计");
+        var max = Math.Max(1, daily.Max(x => x.Seconds));
+        foreach (var day in daily)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("104,*,2*"), ColumnSpacing = 16 };
+            row.Children.Add(Label(day.Date, 13, true));
+            var bar = new ProgressBar { Minimum = 0, Maximum = max, Value = Math.Max(0, day.Seconds), Height = 7, Foreground = Blue, Background = Soft, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(bar, $"{day.Date} 采集时长 {Duration(day.Seconds)}");
+            Grid.SetColumn(bar, 1); row.Children.Add(bar);
+            var value = Label($"{Duration(day.Seconds)}  ·  {Number(day.Combat)} 战斗  ·  {Number(day.Casts)} 施法", 12, color: Muted);
+            value.TextAlignment = TextAlignment.Right;
+            Grid.SetColumn(value, 2); row.Children.Add(value);
+            panel.Children.Add(row);
+        }
+        return Surface(panel);
+    }
+
+    private static Control BuildEfficiency(BehaviorAnalysis analysis)
+    {
+        var now = analysis.Current; var before = analysis.Previous;
+        var panel = Section("效率指标", before is null
+            ? "样本不足的指标显示为“—”。选择今日、7 天或 30 天时会与上一个同长度周期对比。"
+            : $"与{analysis.PreviousLabel}对比 · 样本不足的指标显示为“—”");
+        // better: +1 higher is better, -1 lower is better, 0 neutral. Percent rates compare in percentage points.
+        var rows = new (string Name, Func<BehaviorPeriodStats, double?> Value, Func<double, string> Format, int Better, bool Points)[]
+        {
+            ("每小时经验", x => x.XpPerHour, BehaviorInsights.Number, 1, false),
+            ("每小时完成任务", x => x.QuestsPerHour, BehaviorInsights.OneDecimal, 1, false),
+            ("平均每级用时", x => x.HoursPerLevel, BehaviorInsights.Hours, -1, false),
+            ("战斗时间占比", x => x.CombatShare, BehaviorInsights.Percent, 0, true),
+            ("平均每场战斗", x => x.AverageCombatSeconds, BehaviorInsights.Seconds, -1, false),
+            ("每百场战斗死亡", x => x.DeathsPer100Combats, BehaviorInsights.OneDecimal, -1, false),
+            ("施法失败事件率", x => x.CastFailureRate, BehaviorInsights.Percent, -1, true),
+            ("施法中断事件率", x => x.CastInterruptRate, BehaviorInsights.Percent, -1, true)
+        };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,*,*,*"), ColumnSpacing = 12 };
+        var titles = new[] { "指标", analysis.PeriodLabel, before is null ? "" : analysis.PreviousLabel, before is null ? "" : "变化" };
+        for (var i = 0; i < titles.Length; i++) { var t = Label(titles[i], 12, true, Muted); if (i > 0) t.TextAlignment = TextAlignment.Right; Grid.SetColumn(t, i); header.Children.Add(t); }
+        panel.Children.Add(header);
+        foreach (var row in rows)
+        {
+            var current = row.Value(now); var previous = before is null ? null : row.Value(before);
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,*,*,*"), ColumnSpacing = 12 };
+            line.Children.Add(Label(row.Name, 13, true));
+            var currentText = Label(current is { } c ? row.Format(c) : "—", 13, true, Blue); currentText.TextAlignment = TextAlignment.Right;
+            Grid.SetColumn(currentText, 1); line.Children.Add(currentText);
+            if (before is not null)
+            {
+                var previousText = Label(previous is { } p ? row.Format(p) : "—", 13, color: Muted); previousText.TextAlignment = TextAlignment.Right;
+                Grid.SetColumn(previousText, 2); line.Children.Add(previousText);
+                var (change, tone) = Change(current, previous, row.Better, row.Points);
+                var changeText = Label(change, 12, tone != 0, tone > 0 ? Positive : tone < 0 ? WarnText : Muted); changeText.TextAlignment = TextAlignment.Right;
+                Grid.SetColumn(changeText, 3); line.Children.Add(changeText);
+            }
+            panel.Children.Add(line);
+        }
+        return Surface(panel);
+    }
+
+    private static (string Text, int Tone) Change(double? current, double? previous, int better, bool points)
+    {
+        if (current is not { } c || previous is not { } p) return ("—", 0);
+        var delta = points ? (c - p) * 100 : p == 0 ? double.NaN : c / p - 1;
+        if (!double.IsFinite(delta)) return ("—", 0);
+        var small = points ? Math.Abs(delta) < 1 : Math.Abs(delta) < 0.05;
+        if (small) return ("持平", 0);
+        var text = points ? (delta > 0 ? "+" : "−") + Math.Abs(delta).ToString("0", CultureInfo.InvariantCulture) + " 个百分点" : BehaviorInsights.Signed(delta);
+        var tone = better == 0 ? 0 : Math.Sign(delta) == better ? 1 : -1;
+        return (text + (tone > 0 ? " 改善" : tone < 0 ? " 变差" : ""), tone);
     }
 
     private static Control BuildSpells(BehaviorAnalysis analysis)
     {
-        var panel = Section("常用技能", "按成功事件排序，最多 12 项。失败可能来自冷却期间重复按键，中断可能来自移动或取消读条。");
+        var panel = Section("常用技能", "按施法成功次数排序 · 显示前 12 项 · 失败事件含冷却中重复按键等情况");
         var spells = analysis.Spells.Take(12).ToList();
-        if (spells.Count == 0) panel.Children.Add(Label("所选日期没有技能明细。", 13, color: Muted));
+        if (spells.Count == 0) panel.Children.Add(Label("当前范围没有技能明细。总施法次数仍以上方累计为准。", 13, color: Muted));
         foreach (var spell in spells)
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 16 };
-            row.Children.Add(Label(spell.DisplayName, 13, true));
-            Grid.SetColumn(AddValue(row, $"成功 {Number(spell.Successes)}  ·  失败 {Number(spell.Failures)}  ·  中断 {Number(spell.Interrupted)}"), 1);
-            panel.Children.Add(row);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 20 };
+            row.Children.Add(Label(spell.DisplayName, 14, true));
+            var failure = spell.FailureRate is { } rate ? $"（{BehaviorInsights.Percent(rate)}）" : "";
+            var detail = Label($"成功 {Number(spell.Successes)}  ·  失败 {Number(spell.Failures)}{failure}  ·  中断 {Number(spell.Interrupted)}", 12, color: Muted);
+            detail.TextAlignment = TextAlignment.Right;
+            Grid.SetColumn(detail, 1); row.Children.Add(detail); panel.Children.Add(row);
         }
-        return panel;
+        return Surface(panel);
     }
 
     private static Control BuildZones(BehaviorAnalysis analysis)
     {
+        var panel = Section("区域分布", analysis.ZoneDetailDays > 0
+            ? "按停留时长排序 · 显示前 10 项 · 经验效率只用采集器 0.2.1 起完整记录的日期，停留不足 15 分钟不计算"
+            : "按停留时长排序 · 显示前 10 项 · 将游戏内采集插件更新到 0.2.1 后，可按区域比较每小时经验和死亡");
         var zones = analysis.Zones.Take(10).ToList();
-        var panel = Section("主要活动区域", analysis.ZoneDetailDays > 0
-            ? "按停留时长排列，最多 10 个区域。经验和死亡取自可识别地点的新版记录。"
-            : "按停留时长排列，最多 10 个区域。当前范围只有停留和进入次数。");
-        if (zones.Count == 0)
-        {
-            panel.Children.Add(Label("这段时间没有区域明细。", 13, color: Muted));
-            return Surface(panel);
-        }
-        var mostXp = analysis.Zones.MaxBy(zone => zone.XpGained);
-        if (mostXp is { XpGained: > 0 } && analysis.Zones.Count(zone => zone.XpGained > 0) > 1)
-            panel.Children.Add(Label($"已归区经验最多  {mostXp.DisplayName} · {Number(mostXp.XpGained)} 经验", 13, true, Blue));
-        var max = Math.Max(1, zones[0].Seconds);
+        if (zones.Count == 0) panel.Children.Add(Label("当前范围没有区域明细。未识别区域的时长不会被编造为某个地点。", 13, color: Muted));
+        var max = Math.Max(1, zones.Select(x => x.Seconds).DefaultIfEmpty().Max());
         foreach (var zone in zones)
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 16, RowSpacing = 6 };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 20, RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 8 };
             row.Children.Add(Label(zone.DisplayName, 14, true));
-            var detail = zone.HasDetail
-                ? $"{Duration(zone.Seconds)}  ·  {Number(zone.XpGained)} 经验  ·  死亡 {Number(zone.Deaths)}"
-                : $"{Duration(zone.Seconds)}  ·  进入 {Number(zone.Visits)} 次";
-            Grid.SetColumn(AddValue(row, detail), 1);
-            var bar = AddBar(row, zone.Seconds, max, $"{zone.DisplayName} 停留 {Duration(zone.Seconds)}");
-            Grid.SetRow(bar, 1);
-            Grid.SetColumnSpan(bar, 2);
-            panel.Children.Add(row);
+            var extra = (zone.XpPerHour is { } xph ? $"  ·  每小时 {BehaviorInsights.Number(xph)} 经验" : "")
+                + (zone.DetailSeconds > 0 && zone.Deaths > 0 ? $"  ·  死亡 {Number(zone.Deaths)}" : "");
+            var detail = Label($"{Duration(zone.Seconds)}  ·  进入 {Number(zone.Visits)} 次{extra}", 12, color: Muted);
+            detail.TextAlignment = TextAlignment.Right;
+            Grid.SetColumn(detail, 1); row.Children.Add(detail);
+            var bar = new ProgressBar { Height = 5, Minimum = 0, Maximum = max, Value = Math.Max(0, zone.Seconds), Foreground = Blue, Background = Soft };
+            AutomationProperties.SetName(bar, $"{zone.DisplayName} 停留时长 {Duration(zone.Seconds)}");
+            Grid.SetRow(bar, 1); Grid.SetColumnSpan(bar, 2); row.Children.Add(bar); panel.Children.Add(row);
         }
         return Surface(panel);
     }
@@ -624,7 +754,7 @@ public sealed class BehaviorStatisticsView : UserControl, IDisposable
         aiSettingsPanel.Children.Add(preview);
         aiSettingsPanel.Children.Add(Label("AI 内容由你选择的第三方或本机模型生成，可能出错，请以上方统计数字为准；云端模型按服务商规则计费。自动摘要包含汇总数字、职业等级、技能和区域名称，不含角色名、账号、聊天、按键或文件路径。你填写的问题也会发送，请检查预览。", 12, color: Muted));
 
-        var panel = Section("AI 复盘（可选）", "可针对练级、任务或战斗提问。默认关闭，点击生成时才发送预览中的内容。");
+        var panel = Section("AI 复盘（可选）", "让大模型根据上面的统计像教练一样复盘：指出最值得改进的地方，并给出下次可以怎么做。默认关闭，只在你点击生成时发送。");
         panel.Children.Add(aiEnabled);
         panel.Children.Add(aiSettingsPanel);
         UpdateAiState();

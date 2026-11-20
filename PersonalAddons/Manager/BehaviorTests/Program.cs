@@ -482,6 +482,8 @@ try
     var reviewToday = new DateOnly(2026, 11, 18);
     BehaviorAnalysis Review(BehaviorRange range, params BehaviorDay[] days) =>
         BehaviorInsights.Analyze([new BehaviorCharacter { Days = [.. days] }], reviewToday, range);
+    bool Has(BehaviorAnalysis analysis, string title) => analysis.Insights.Any(i => i.Title == title);
+    BehaviorInsight Find(BehaviorAnalysis analysis, string title) => analysis.Insights.Single(i => i.Title == title);
 
     await Test("区域经验/死亡/战斗与中断次数从 0.2.1 日记录导入，旧日记录不标为区域明细", async () =>
     {
@@ -576,6 +578,68 @@ try
         Equal(4000L, zone.XpGained);
         Equal(1L, zone.Deaths);
         Assert(!Review(BehaviorRange.All, old).Zones.Single().HasDetail);
+        await Task.CompletedTask;
+    });
+
+    await Test("规则分析：样本不足只提示积累记录，不给结论", async () =>
+    {
+        var analysis = BehaviorInsights.Analyze([Synthetic("2026-11-11", 10.0 / 60, 2, 0, 100)], null);
+        Assert(Has(analysis, "记录还比较少") && Find(analysis, "记录还比较少").LowSample);
+        Assert(!Has(analysis, "死亡偏多") && !Has(analysis, "零死亡"));
+        Assert(analysis.Current.DeathsPer100Combats is null, "fewer than 10 combats has no death rate");
+        Assert(analysis.Current.CastFailureRate is null, "no casts has no failure rate");
+        await Task.CompletedTask;
+    });
+
+    await Test("规则分析：死亡偏多和技能失败附带数字并排在前面，不使用误操作或挂机措辞", async () =>
+    {
+        var analysis = BehaviorInsights.Analyze([Synthetic("2026-11-11", 2, 40, 6, 20000, 30, 15, 1)], null);
+        var deaths = Find(analysis, "死亡偏多");
+        Equal(InsightTone.Attention, deaths.Tone);
+        Assert(deaths.Evidence.Contains("40 场战斗、6 次死亡", StringComparison.Ordinal) && deaths.Evidence.Contains("15", StringComparison.Ordinal), deaths.Evidence);
+        var spells = Find(analysis, "部分技能失败事件较多");
+        Assert(spells.Evidence.Contains("圣光术 失败 15/45（33%）", StringComparison.Ordinal), spells.Evidence);
+        Equal(InsightTone.Attention, analysis.Insights[0].Tone);
+        foreach (var insight in analysis.Insights)
+            Assert(!(insight.Title + insight.Evidence + insight.Suggestion).Contains("误操作", StringComparison.Ordinal)
+                && !(insight.Title + insight.Evidence + insight.Suggestion).Contains("挂机", StringComparison.Ordinal), insight.Title);
+        Close(15, analysis.Current.DeathsPer100Combats ?? -1);
+        Close(10000, analysis.Current.XpPerHour ?? -1);
+        Close(1.0 / 3, analysis.Current.CastFailureRate ?? -1);
+        await Task.CompletedTask;
+    });
+
+    await Test("规则分析：与上一周期对比和零死亡", async () =>
+    {
+        var current = new[] { Synthetic("2026-11-11", 2, 40, 0, 30000) };
+        var previous = new[] { Synthetic("2026-11-04", 2, 40, 0, 20000) };
+        var analysis = BehaviorInsights.Analyze(current, previous, "最近 7 天", "前 7 天");
+        var better = Find(analysis, "练级效率提升");
+        Assert(better.Evidence.Contains("10,000 → 15,000", StringComparison.Ordinal) && better.Evidence.Contains("+50%", StringComparison.Ordinal), better.Evidence);
+        Assert(Has(analysis, "零死亡"));
+        Assert(!Has(analysis, "练级效率下降"));
+        var worse = BehaviorInsights.Analyze(previous, current, "最近 7 天", "前 7 天");
+        Assert(Has(worse, "练级效率下降"));
+        var shortPrevious = BehaviorInsights.Analyze(current, [Synthetic("2026-11-04", 0.5, 10, 0, 1000)], "最近 7 天", "前 7 天");
+        Assert(!Has(shortPrevious, "练级效率提升"), "a comparison period under one hour is not compared");
+        var faster = BehaviorInsights.Analyze([Synthetic("2026-11-11", 2, 40, 0, 20000)], [Synthetic("2026-11-04", 2, 20, 0, 20000)]);
+        Assert(!Find(faster, "单场战斗更快").Suggestion.Contains("击杀速度提升", StringComparison.Ordinal), "completed combat is not a kill counter");
+        await Task.CompletedTask;
+    });
+
+    await Test("规则分析：区域效率只用完整区域明细的日期", async () =>
+    {
+        BehaviorZone Zone(long id, string name, double hours, long xp, long deaths = 0) =>
+            new() { MapId = id, Name = name, Seconds = hours * 3600, Visits = 1, XpGained = xp, Deaths = deaths };
+        var detail = Synthetic("2026-11-11", 2, 40, 0, 40000, detail: true, zones: [Zone(1426, "丹莫罗", 1, 30000), Zone(1429, "艾尔文森林", 1, 10000)]);
+        var analysis = BehaviorInsights.Analyze([detail], null);
+        Equal(1, analysis.ZoneDetailDays);
+        Close(30000, analysis.Zones.Single(z => z.MapId == 1426).XpPerHour ?? -1);
+        Assert(Find(analysis, "不同区域的练级效率差别明显").Evidence.Contains("丹莫罗 每小时约 30,000 经验", StringComparison.Ordinal));
+        var legacy = Synthetic("2026-11-11", 2, 40, 0, 40000, detail: false, zones: [Zone(1426, "丹莫罗", 1, 30000), Zone(1429, "艾尔文森林", 1, 10000)]);
+        var old = BehaviorInsights.Analyze([legacy], null);
+        Equal(0, old.ZoneDetailDays);
+        Assert(old.Zones.All(z => z.XpPerHour is null) && !Has(old, "不同区域的练级效率差别明显"), "zones without detail must not be compared");
         await Task.CompletedTask;
     });
 

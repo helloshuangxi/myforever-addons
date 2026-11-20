@@ -1,3 +1,9 @@
+# 2026-11-14 星辉 UI 与午夜官网/管理器
+
+本批用户已明确授权合并发布；Chat0.10.0、Professions0.5.0、Navigator0.5.0、Targets0.2.0、Manager0.4.0。可选Coach0.2.1、Macros0.2.3、FieldKit0.1.1从同批GitHub发行手动安装，管理器页提供入口。主题CSS与新版离线预览加入公网校验，预览明确区别历史实机图。旧包保持原哈希。
+
+下方流程继续有效；先前采集候选暂停发布的说明按AGENTS.md新增的本批授权处理，专项实测边界并未解除。
+
 # 我的无限插件下载与更新网站
 
 > **2026-11-18 当前生产快照为 `PersonalAddons/work/navigator-0.7.1-site`，发布号 `20261118T020837Z`。** 世界向导 0.7.1 与管理器 0.6.2 已同步。下一次发版从该快照的 `public/`、`community/`、`ops/` 和 `ops/production-after.json` 开始，并先核对线上 current。两端源码均在 `codex/navigator-client-bridge` 的 `5154bbf`。本目录 public 为历史副本。
@@ -172,3 +178,18 @@ python3 ops/sync_targets_release.py --zip ../dist/MyForeverTargets-<版本>-Tria
 复用模式仍遵循站点校验→部署→公网核验官方链；full/reuse共用远端持久flock，锁在读取旧状态前取得并持有至提交/回滚完成，切换前核验base，提交前核验current所有权。差量清单拒绝删除旧路径、改写旧不可变包、路径穿越、链接/重复成员及hash错配，核对完整新树后才切换。28项隔离测试及独立审查通过；不持同锁的旧外部脚本仍无法保证并发安全，未声称完整远端失败回滚已实测。
 
 10项同步回归、148资源本机公网HTTPS逐字节/缓存核验、另10项重点核验通过；管理器0.5.0发行同源Core/Tests重新构建后，候选隔离68项及真实HTTPS隔离74项通过，不接触真实游戏或个人配置。www跳转、chat健康、studio登录保护、建议只读接口正常，无生产留言测试。证据见本冻结目录 `ops/release-targets-0.2.2-validation.json`、`targets-0.2.2-publish.log`、`targets-0.2.2-live-verification.json` 与 `targets-0.2.2-remote-tree-verification.json`；管理器回执在 `PersonalAddons/local-logs/targets-0.2.2-release-20261115/manager/`。
+## 管理器 0.5.0：安装器、自身更新与开源参与
+
+用户于 2026-11-15 验收 M 芯片 DMG 后授权上线。此版本使用 DMG（osx-arm64/osx-x64）及 Setup.exe（win-x64），旧 ZIP 历史保留。管理器自身通过 `/manager/updates/<rid>/releases.<rid>.json` 获取已校验的版本化 full.nupkg，与游戏插件更新分开。
+
+```bash
+python3 ops/sync_manager_installers.py --build /path/to/clean-release-build --notes ops/release-manager-0.5.0.json --dry-run
+python3 ops/sync_manager_installers.py --build /path/to/clean-release-build --notes ops/release-manager-0.5.0.json
+python3 ops/verify_site.py
+python3 ops/deploy.py --execute
+python3 ops/verify_live.py
+```
+
+构建先用 `Manager/packaging/build_installers.py --release`，再用 `check_installers.py` 检查真实 DMG 挂载/架构/签名与 feed；同步脚本拒绝候选、probe、脏源码和覆盖既有版本字节。生产发布通过整站原子切换，更新包和索引同时可见，失败回滚。新旧包与自身更新源都有哈希回读；更新索引 no-cache，版本化 DMG/Setup/nupkg 为 immutable。
+
+官网首页、管理器页及页脚提供公开仓库 https://github.com/helloshuangxi/myforever-addons 和贡献指南。欢迎补充问题、复现步骤、兼容性测试、代码、文档及界面。Windows/Intel Mac 未真机验证、Mac 临时签名未公证和 Windows 未签名都须保留真实说明。

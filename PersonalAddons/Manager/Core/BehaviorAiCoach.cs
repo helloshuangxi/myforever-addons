@@ -104,19 +104,30 @@ public static class BehaviorAiCoach
     { WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
 
     public const string SystemPrompt = """
-        你在帮助国服《魔兽世界：无限》玩家复盘本地游戏记录。先回答玩家提出的问题，再指出记录里最值得回看的事实。
+        你是国服《魔兽世界：无限》客户端玩家的游戏复盘教练。玩家会给你一份由本机插件统计出的匿名行为摘要（JSON）。请据此帮玩家找到最值得改进的地方。
 
-        将数字与采集时长、日期覆盖和记录缺口一起解读。completedWindows 是两个等长且已经结束的日期段，与包含今天的 current 分开。只有 rateComparisonAvailable 为 true 时才可比较其中的每小时经验；同时需要两段都有经验速率。多角色汇总用于回顾总量，不评估个人效率。
+        规则：
+        1. 只依据摘要里的数字推理，不编造击杀数、输出量、装备、天赋或摘要里没有的事件。引用数字时与摘要保持一致。
+        2. 口径：施法“失败”事件也包含冷却中重复按键等情况，不等于操作失误；“非战斗时间”包括跑路、在城里、休息和离开键盘，不等于挂机；“中断”包括读条时移动。
+        3. lowSample 为 true、采集时长不足 30 分钟或 hasLegacyData/isPartial 为 true 时，要明确说明结论参考性有限。
+        4. 该客户端的版本和机制可能与其他魔兽版本不同。不确定是否存在的技能、天赋或物品不要点名，给通用、稳妥、可操作的建议。
+        5. 区域效率只对 zones 中有 xpPerHour 的区域比较；没有的不要推算。区域经验只来自有地点明细的新版记录，区域停留含非战斗时间。
+        6. completedWindows 是两个等长且已经结束的日期段，与包含今天的 current 分开。只有 rateComparisonAvailable 为 true 时才可比较其中的每小时经验；同时需要两段都有经验速率。多角色汇总用于回顾总量，不评估个人效率。
+        7. localFindings 是本机规则给出的发现，可作为重点，但要结合数字复核。
+        8. 若玩家提出了关注的问题，优先回答它。
 
-        用任务交付、升级、获得经验、发生过的事件等可核实事实。死亡、进入战斗、施法失败和中断是分别记录的事件。冷却期间重复施法和移动读条都会影响这些计数。不要据此给玩家打分或猜测死因、击杀数、装备、天赋、打法及任务库存。区域经验只来自有地点的新版记录，区域停留含非战斗时间。不要用它们估算区域练级效率。
-
-        用简洁中文，最多 500 字。引用与个人问题最相关的数字，并解释它们能回答什么。确有数据支持时，给一个下次能用同样统计验证的观察点。涉及数据缺口时说明缺少哪类证据。
+        输出中文纯文本，不用 Markdown 符号或表格，严格按以下结构，总共不超过 600 字：
+        【一句话总结】
+        【做得好的】1～2 条
+        【最值得改进】最多 3 条，每条写：现象（引用数据）→ 可能原因（标明是推测）→ 下次具体怎么做
+        【下次可以试试】1 个可以用这些统计衡量的小目标
+        【数据看不出的】一句话说明这份数据的局限
         """;
 
     /// <summary>The exact user message that would be sent. Show it to the player before sending.</summary>
     public static string BuildSummary(BehaviorAnalysis analysis, IEnumerable<BehaviorCharacter> characters, string? question = null)
     {
-        static JsonObject Period(BehaviorPeriodStats p, bool includeRates = false) => new()
+        static JsonObject Period(BehaviorPeriodStats p, bool includeRates = true) => new()
         {
             ["activeDays"] = p.ActiveDays,
             ["collectedMinutes"] = Round(p.CollectedSeconds / 60), ["combatMinutes"] = Round(p.CombatSeconds / 60),
@@ -125,8 +136,12 @@ public static class BehaviorAiCoach
             ["castSuccesses"] = p.CastSuccesses, ["castFailureEvents"] = p.CastFailures, ["castInterruptions"] = p.CastInterruptions,
             ["questsAccepted"] = p.QuestsAccepted, ["questsTurnedIn"] = p.QuestsTurnedIn,
             ["xpGained"] = p.XpGained, ["levelsGained"] = p.LevelsGained,
-            ["xpPerHour"] = includeRates ? Round(p.XpPerHour) : null,
-            ["hasLegacyData"] = p.HasLegacyData, ["isPartial"] = p.IsPartial
+            ["xpPerHour"] = includeRates ? Round(p.XpPerHour) : null, ["questsPerHour"] = Round(p.QuestsPerHour, 1),
+            ["combatShare"] = Round(p.CombatShare, 2), ["averageCombatSeconds"] = Round(p.AverageCombatSeconds),
+            ["deathsPer100Combats"] = Round(p.DeathsPer100Combats, 1), ["castFailureRate"] = Round(p.CastFailureRate, 2),
+            ["castInterruptRate"] = Round(p.CastInterruptRate, 2), ["hoursPerLevel"] = Round(p.HoursPerLevel, 1),
+            ["hasLegacyData"] = p.HasLegacyData, ["isPartial"] = p.IsPartial,
+            ["lowSample"] = p.CollectedSeconds < BehaviorInsights.MinimumSeconds
         };
         var root = new JsonObject
         {
@@ -135,6 +150,7 @@ public static class BehaviorAiCoach
             { ["class"] = ClassLabel(c.Class), ["level"] = c.Level > 0 ? c.Level : null }).ToArray()),
             ["period"] = analysis.PeriodLabel,
             ["current"] = Period(analysis.Current),
+            ["previousPeriod"] = analysis.Previous is null ? null : new JsonObject { ["label"] = analysis.PreviousLabel, ["stats"] = Period(analysis.Previous) },
             ["completedWindows"] = analysis.Comparison is { } comparison ? new JsonObject
             {
                 ["lengthDays"] = comparison.Length,
@@ -144,7 +160,8 @@ public static class BehaviorAiCoach
             } : null,
             ["spells"] = new JsonArray(analysis.Spells.Take(12).Select(s => (JsonNode)new JsonObject
             {
-                ["name"] = s.DisplayName, ["successes"] = s.Successes, ["failureEvents"] = s.Failures, ["interruptions"] = s.Interrupted
+                ["name"] = s.DisplayName, ["successes"] = s.Successes, ["failureEvents"] = s.Failures, ["interruptions"] = s.Interrupted,
+                ["failureRate"] = Round(s.FailureRate, 2), ["interruptRate"] = Round(s.InterruptRate, 2)
             }).ToArray()),
             ["zoneDetailDays"] = analysis.ZoneDetailDays,
             ["zones"] = new JsonArray(analysis.Zones.Take(10).Select(z => (JsonNode)new JsonObject
@@ -152,7 +169,12 @@ public static class BehaviorAiCoach
                 ["name"] = z.DisplayName, ["minutes"] = Round(z.Seconds / 60), ["visits"] = z.Visits,
                 ["minutesWithZoneDetail"] = z.HasDetail ? Round(z.DetailSeconds / 60) : null,
                 ["xpGained"] = z.HasDetail ? z.XpGained : null, ["deaths"] = z.HasDetail ? z.Deaths : null,
-                ["combatsEntered"] = z.HasDetail ? z.CombatEntries : null
+                ["combatsEntered"] = z.HasDetail ? z.CombatEntries : null, ["xpPerHour"] = Round(z.XpPerHour)
+            }).ToArray()),
+            ["localFindings"] = new JsonArray(analysis.Insights.Select(i => (JsonNode)new JsonObject
+            {
+                ["type"] = i.Tone switch { InsightTone.Attention => "需要注意", InsightTone.Positive => "做得好", _ => "参考" },
+                ["title"] = i.Title, ["evidence"] = i.Evidence, ["lowSample"] = i.LowSample
             }).ToArray())
         };
         var text = new StringBuilder("以下是我在《魔兽世界：无限》中的本机行为统计摘要，请帮我复盘。\n");
@@ -247,7 +269,7 @@ public static class BehaviorAiCoach
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
         { throw new BehaviorAiException("模型服务返回的内容无法识别，请确认它兼容 OpenAI Chat Completions 接口。"); }
         var answer = structured ? (content ?? "").Trim() : CleanAnswer(content);
-        if (answer.Length == 0) throw new BehaviorAiException("模型没有返回内容，请重试或更换模型。");
+        if (answer.Length == 0) throw new BehaviorAiException("模型没有返回复盘内容，请重试或更换模型。");
         return answer;
     }
 

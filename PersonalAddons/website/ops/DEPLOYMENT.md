@@ -1,5 +1,19 @@
 # 我的无限双插件官网部署
 
+## 2026-11-15 管理器安装器与自身更新
+
+用户验收 M 芯片 DMG 后授权发布。管理器 0.5.0 通过 PR #12 合并 main，构建源码 `08764ea`；官网部署 `20261115T073529Z`，GitHub `manager-v0.5.0` 试用发行。Mac 提供 ARM64/Intel DMG，Windows x64 提供 Setup；三个 `/manager/updates/<rid>/` 更新源上线。
+
+使用 `sync_manager_installers.py` 同步经审计的发行构建，再用现有 `deploy.py --execute` 原子切换。索引 no-cache、版本包 immutable。144 资源完整公网回读、生产下载类三平台 feed/package 验证、真实浏览器 M 芯片下载及 GitHub 资产摘要通过；43 旧 ZIP、其他插件元数据、网站块外 Caddy 和社区源代码不变。Windows/Intel 原生安装更新仍待反馈；Mac 临时签名未公证、Windows 未 Authenticode。详情见 `manager-0.5.0-publication.json` 及 `../../releases/manager-0.5.0-RELEASE.md`。
+
+## 2026-11-14 星辉套件与午夜管理器
+
+用户进游戏接受本批 UI 后授权合并并发布。源码 `6ae77c6`，GitHub prerelease `suite-2026.11.14`；官网部署 `20261114T041752Z`。Chat 0.10.0、Professions/Navigator 0.5.0、Targets 0.2.0、Manager 0.4.0 同批上线，Coach/Macros/FieldKit 从管理器页面链接到 GitHub 手动包。全部旧包保留原哈希。
+
+使用五个正常同步入口先冻结本站内容，再由 `sync_manager_release.py --publish` 单次部署。相同 `verify_live.py` 在服务器通过真实公网 HTTPS 核对 132 资源，本机另做 24 项外网检查与真实浏览器下载；重复的本机全历史大包校验在服务器等效完整校验通过后停止，不记为本机完整下载通过。36 个历史 ZIP 不变、现有子域健康与保护正常、无关 Caddy 及社区后端源码不变。未进行生产建议写入或付款测试。
+
+详见 `ui-20261114-publication.json`、`ui-20261114-live-verification.json`、`ui-20261114-external-verification.json`、`ui-20261114-server-scope.json` 及 `../../releases/ui-20261114-RELEASE.md`。跨平台编译不替代 Windows/Intel Mac 真机验收；矿名/战斗桥接等专项继续 open。
+
 2026-11-06 只读核验：Porkbun 权威 DNS 的 `afabiaoge.xyz` 与 `www.afabiaoge.xyz` 都指向现有新加坡服务器；无 AAAA 与 CAA 冲突。现有 Caddy 仅承担聊天网站与工作台各域名，主域尚无站点配置。根分区空闲约 8 GiB。现有聊天健康接口通过。
 
 ## 发布结构
@@ -312,3 +326,6 @@ Path('ops/live-verification-server.json').write_text(
 生产发布号 `20261118T020837Z`，冻结站为 `PersonalAddons/work/navigator-0.7.1-site`。192 份线上文件的 SHA-256 与冻结站一致，61 个旧发行包保持原始哈希。插件 ZIP、三平台安装程序、更新源与校验文件在同一次部署切换。完整公网校验记录在 `PersonalAddons/work/navigator-0.7.1/remote-live-verification.json`，问路回放见同目录 `e2e.json`。
 
 管理器与插件发版源码均为公开分支 `codex/navigator-client-bridge` 提交 `5154bbf`。新版游戏问路使用问题码和答复码在同一会话传递，真实 DeepSeek 答复与隔离桌面控件分别验证。真实角色键盘操作及任务交付待游戏内验证。
+## 2026-11-14 星辉 UI / 午夜官网与管理器
+
+用户已明确授权本批合并和发布。四插件与Manager使用各自同步脚本生成版本/历史/首页，单次部署完整冻结站点；可选三个插件由同批GitHub发行提供手动安装。theme.css显式设为no-cache，三份离线预览PNG加入verify_live；历史36个ZIP保持SHA-256。实际部署标识、公网结果见本批后续验证记录，不能只凭本地同步声明上线。

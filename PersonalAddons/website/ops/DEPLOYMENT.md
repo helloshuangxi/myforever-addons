@@ -1,5 +1,11 @@
 # 我的无限双插件官网部署
 
+## 2026-11-25 管理器 0.7.0 极简插件版
+
+用户确认精简客户端（移除行为统计、AI 复盘与游戏问路，仅保留单页插件下载与更新）后授权提交全部当日变更、上线官网并向已安装客户端推送更新。构建源码 `4e71969`；官网部署 `20261125T155912Z`（基于 `20261125T083842Z` 增量复用部署）。Mac 提供 Apple Silicon / Intel 独立 DMG，Windows x64 提供 Setup.exe，三个 `/manager/updates/<rid>/` 自身更新源已原子切换至 `0.7.0`。
+
+使用 `sync_manager_installers.py` 同步经 `check_installers.py` 审计的三平台正式构建，再通过 `deploy.py --public public --reuse-current --execute` 增量上传 16 个变更文件并原子切换。服务器就地 `verify_live.py` 公网 HTTPS 逐字节核对 159 个公开资源通过，本机外网另核对 `/manager/`、两份管理器元数据、三平台更新索引及 6 个新包 Range/缓存头（共 12 项）通过；旧版安装包、四个游戏插件元数据（Chat 0.10.4、Professions 0.5.0、Navigator 0.8.0、Targets 0.2.0）、既有子域与社区服务源码不变。Windows/Intel Mac 仍未真机安装更新；Mac 为本地临时签名未公证、Windows 未 Authenticode。详情见 `manager-0.7.0-publication.json` 与 `live-verification.json`。
+
 ## 2026-11-15 管理器安装器与自身更新
 
 用户验收 M 芯片 DMG 后授权发布。管理器 0.5.0 通过 PR #12 合并 main，构建源码 `08764ea`；官网部署 `20261115T073529Z`，GitHub `manager-v0.5.0` 试用发行。Mac 提供 ARM64/Intel DMG，Windows x64 提供 Setup；三个 `/manager/updates/<rid>/` 更新源上线。

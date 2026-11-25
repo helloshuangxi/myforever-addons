@@ -1,0 +1,71 @@
+{
+  "name": "MyForeverManager",
+  "version": "0.7.0",
+  "channel": "trial",
+  "published_at": "2026-11-25",
+  "user_authorization": "用户要求将客户端精简为纯插件下载更新并移除统计功能，随后指示提交今天全部更新、发布到官网并向已安装客户端推送更新。",
+  "application_source_commit": "4e719692616b426c3ff700578bfc9b300da10a2e",
+  "website": "https://afabiaoge.xyz/manager/",
+  "website_deployment": "20261125T155912Z",
+  "deployment_mode": "reuse-current (base 20261125T083842Z)",
+  "public_https_resources_verified": 159,
+  "local_external_checks_verified": 12,
+  "other_plugin_metadata_unchanged": true,
+  "outside_website_caddy_unchanged": true,
+  "community_source_unchanged": true,
+  "self_update_feeds_live": [
+    {
+      "platform": "osx-arm64",
+      "version": "0.7.0",
+      "feed_url": "https://afabiaoge.xyz/manager/updates/osx-arm64/releases.osx-arm64.json",
+      "sha256": "3f01fb69f70f8c6317e79661b194cd31a01546e71b0f42a958b506f0c8e57abe",
+      "size_bytes": 45592824
+    },
+    {
+      "platform": "osx-x64",
+      "version": "0.7.0",
+      "feed_url": "https://afabiaoge.xyz/manager/updates/osx-x64/releases.osx-x64.json",
+      "sha256": "1b91376ad7ee1d5013174f468fef0557c6ac00a5ccbae26167a84d0043bdd624",
+      "size_bytes": 48225439
+    },
+    {
+      "platform": "win-x64",
+      "version": "0.7.0",
+      "feed_url": "https://afabiaoge.xyz/manager/updates/win-x64/releases.win-x64.json",
+      "sha256": "988a35c9cda68bfc0b68ef0203cea5cff963ee6780fef63ebc45db7e3251fd5e",
+      "size_bytes": 46312806
+    }
+  ],
+  "downloads": [
+    {
+      "platform": "osx-arm64",
+      "format": "dmg",
+      "filename": "MyForeverManager-0.7.0-Trial-osx-arm64.dmg",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-osx-arm64.dmg",
+      "size_bytes": 50064651,
+      "sha256": "7a475bd370cd97f1558100267774f0339d19b65e595dc28fbf575aa02d189b59"
+    },
+    {
+      "platform": "win-x64",
+      "format": "setup",
+      "filename": "MyForeverManager-0.7.0-Trial-win-x64-Setup.exe",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-win-x64-Setup.exe",
+      "size_bytes": 53865318,
+      "sha256": "64a7586306b13e7d1df2b658ffb5b5e822965afd49ec4909a869e3bc4b9ab57f"
+    },
+    {
+      "platform": "osx-x64",
+      "format": "dmg",
+      "filename": "MyForeverManager-0.7.0-Trial-osx-x64.dmg",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-osx-x64.dmg",
+      "size_bytes": 52306836,
+      "sha256": "8f0c4f1c65cd2e9781f4565c26d17a34d227bb3dac7dd1b605cd5e26cc863a69"
+    }
+  ],
+  "limits": [
+    "Windows/Intel Mac native install, uninstall and update untested",
+    "Mac ad-hoc signature; no Developer ID notarization",
+    "Windows no Authenticode",
+    "Full 30-minute automatic polling interval not waited end-to-end"
+  ]
+}

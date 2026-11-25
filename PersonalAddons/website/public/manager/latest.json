@@ -3,21 +3,19 @@
   "name": "MyForeverManager",
   "display_name": "我的无限 · 插件管理器",
   "homepage": "https://afabiaoge.xyz/manager/",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "channel": "trial",
-  "published_at": "2026-11-15",
+  "published_at": "2026-11-25",
   "changes": [
-    "Mac 新增 M 芯片（Apple Silicon / ARM64）与 Intel 独立 DMG，拖入应用程序安装；Windows x64 提供安装程序和开始菜单入口，自带运行时。",
-    "管理器自身支持自动检查和下载，正常退出时安装，也可立即重启更新；与游戏插件自动更新的开关独立，保留原设置和行为归档。",
-    "行为统计新增数字依据的关键发现和效率指标；可选 AI 复盘默认关闭，发送前可查看汇总，只有启用后点击生成才发送。旧采集器缺少字段时会说明。",
-    "代码公开在 GitHub，欢迎反馈问题、补充兼容性与测试结果、改进代码、文档和界面；四个游戏插件的公开版本保持不变。"
+    "大幅精简客户端界面：移除行为统计、AI 复盘与游戏问路功能，取消多标签页，改为单页插件下载与更新视图。",
+    "四个插件（微信式聊天、商业技能助手、世界向导、目标选择）改为紧凑列表行，一眼查看勾选状态、版本号与下载/更新按钮；更新说明改为点击「说明」弹窗按需查看，备份恢复按钮仅在存在备份时显示。",
+    "顶部与底部信息精简为紧凑单行，保留自动更新插件开关、游戏中暂缓安装、SHA-256 校验、备份恢复与客户端自身更新；原有游戏目录与插件勾选设置继续保留，不删除状态目录中的旧数据文件。"
   ],
   "validation": [
-    "用户已使用 M 芯片 DMG 完成安装验收并授权发布；应用 Core/Desktop 与验收版本的 19 个源码文件一致。",
-    "18 项自身更新、47 项行为分析及可选 AI、68 项插件安装/更新/恢复回归通过，均使用隔离环境或合成数据，没有真实模型请求。",
-    "Mac 隔离真实升级助手已验证坏包拒绝、下载后退出替换、重启、更新后签名与五份保护文件不变；本批两个 DMG 另做只读挂载、架构与签名检查，Windows 完成交叉构建和包检查。",
-    "Windows 与 Intel Mac 尚未真机安装/卸载/更新；完整30分钟周期未完整等待。Mac 为临时签名，未 Developer ID 公证；Windows 未 Authenticode 签名。",
-    "管理器与游戏插件独立发版：本批不发布 PR #10 的游戏改动或 PR #11 的采集器候选。0.4.0 及更早版需手动换装一次。"
+    "Release 构建（-warnaserror）0 警告 0 错误；62 项插件安装/更新/备份恢复回归与 18 项客户端自身更新回归全部通过（隔离目录与模拟数据）。",
+    "Apple Silicon、Intel Mac 两个 DMG 已完成只读挂载、架构、Applications 链接、codesign 严格校验与隐私目录排除检查；Windows x64 安装程序及三平台自身更新包已完成交叉构建、PE/架构与 SHA-256 校验。",
+    "Apple Silicon 本机已安装并确认 0.7.0 精简界面；Windows 与 Intel Mac 尚未真机安装、卸载或重启更新，完整 30 分钟自动检查周期未完整等待。",
+    "Mac 为本地临时签名，未做 Apple Developer ID 签名与公证；Windows 未做 Authenticode 签名。已安装 0.5.0 及以上安装版的客户端可通过官网自身更新源自动检测并升级至 0.7.0。"
   ],
   "requirements": {
     "win-x64": "Windows 10 / 11 64 位",
@@ -28,31 +26,31 @@
     {
       "platform": "osx-arm64",
       "format": "dmg",
-      "filename": "MyForeverManager-0.5.0-Trial-osx-arm64.dmg",
-      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.5.0-Trial-osx-arm64.dmg",
-      "size_bytes": 50907575,
-      "sha256": "92af89759de293374f732be9bc220338420722f66efe0c7e0b1cf02f5591051c"
+      "filename": "MyForeverManager-0.7.0-Trial-osx-arm64.dmg",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-osx-arm64.dmg",
+      "size_bytes": 50064651,
+      "sha256": "7a475bd370cd97f1558100267774f0339d19b65e595dc28fbf575aa02d189b59"
     },
     {
       "platform": "win-x64",
       "format": "setup",
-      "filename": "MyForeverManager-0.5.0-Trial-win-x64-Setup.exe",
-      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.5.0-Trial-win-x64-Setup.exe",
-      "size_bytes": 53926307,
-      "sha256": "dae5d5a475df5e17fd92489851e664b6a9f39d6f74f25492b51303a76a4fd68a"
+      "filename": "MyForeverManager-0.7.0-Trial-win-x64-Setup.exe",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-win-x64-Setup.exe",
+      "size_bytes": 53865318,
+      "sha256": "64a7586306b13e7d1df2b658ffb5b5e822965afd49ec4909a869e3bc4b9ab57f"
     },
     {
       "platform": "osx-x64",
       "format": "dmg",
-      "filename": "MyForeverManager-0.5.0-Trial-osx-x64.dmg",
-      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.5.0-Trial-osx-x64.dmg",
-      "size_bytes": 52414231,
-      "sha256": "b22ac3606ba8916619e312aea758a34fb6a9ad818f44f29831749bffe5bc9c70"
+      "filename": "MyForeverManager-0.7.0-Trial-osx-x64.dmg",
+      "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.7.0-Trial-osx-x64.dmg",
+      "size_bytes": 52306836,
+      "sha256": "8f0c4f1c65cd2e9781f4565c26d17a34d227bb3dac7dd1b605cd5e26cc863a69"
     }
   ],
   "source": {
     "repository": "https://github.com/helloshuangxi/myforever-addons",
-    "commit": "08764eaa04a1256dc15aaf094fd3c57e85b437ba"
+    "commit": "4e719692616b426c3ff700578bfc9b300da10a2e"
   },
   "self_update": {
     "package_id": "MyForeverManagerApp",
@@ -61,30 +59,30 @@
         "platform": "osx-arm64",
         "feed_url": "https://afabiaoge.xyz/manager/updates/osx-arm64/releases.osx-arm64.json",
         "package": {
-          "filename": "MyForeverManagerApp-0.5.0-osx-arm64-full.nupkg",
-          "url": "https://afabiaoge.xyz/manager/updates/osx-arm64/MyForeverManagerApp-0.5.0-osx-arm64-full.nupkg",
-          "size_bytes": 45656597,
-          "sha256": "b8fc1e216342a36e64208007c8eec1fec83304c9a336cc066dec372e93856f08"
+          "filename": "MyForeverManagerApp-0.7.0-osx-arm64-full.nupkg",
+          "url": "https://afabiaoge.xyz/manager/updates/osx-arm64/MyForeverManagerApp-0.7.0-osx-arm64-full.nupkg",
+          "size_bytes": 45592824,
+          "sha256": "3f01fb69f70f8c6317e79661b194cd31a01546e71b0f42a958b506f0c8e57abe"
         }
       },
       {
         "platform": "win-x64",
         "feed_url": "https://afabiaoge.xyz/manager/updates/win-x64/releases.win-x64.json",
         "package": {
-          "filename": "MyForeverManagerApp-0.5.0-win-x64-full.nupkg",
-          "url": "https://afabiaoge.xyz/manager/updates/win-x64/MyForeverManagerApp-0.5.0-win-x64-full.nupkg",
-          "size_bytes": 46373795,
-          "sha256": "6f414f0e40da5a825a65a7ab2aece516ef2f6dc39bdd0f05fdc031a0c989a811"
+          "filename": "MyForeverManagerApp-0.7.0-win-x64-full.nupkg",
+          "url": "https://afabiaoge.xyz/manager/updates/win-x64/MyForeverManagerApp-0.7.0-win-x64-full.nupkg",
+          "size_bytes": 46312806,
+          "sha256": "988a35c9cda68bfc0b68ef0203cea5cff963ee6780fef63ebc45db7e3251fd5e"
         }
       },
       {
         "platform": "osx-x64",
         "feed_url": "https://afabiaoge.xyz/manager/updates/osx-x64/releases.osx-x64.json",
         "package": {
-          "filename": "MyForeverManagerApp-0.5.0-osx-x64-full.nupkg",
-          "url": "https://afabiaoge.xyz/manager/updates/osx-x64/MyForeverManagerApp-0.5.0-osx-x64-full.nupkg",
-          "size_bytes": 48288567,
-          "sha256": "d4083ea0260d213f443a8e5f0653b2bb6061cd43731bb51d06b32d84ccd38bf4"
+          "filename": "MyForeverManagerApp-0.7.0-osx-x64-full.nupkg",
+          "url": "https://afabiaoge.xyz/manager/updates/osx-x64/MyForeverManagerApp-0.7.0-osx-x64-full.nupkg",
+          "size_bytes": 48225439,
+          "sha256": "1b91376ad7ee1d5013174f468fef0557c6ac00a5ccbae26167a84d0043bdd624"
         }
       }
     ]

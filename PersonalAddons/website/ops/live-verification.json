@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-11-25T08:43:41.583059+00:00",
+  "checked_at": "2026-11-25T16:04:11.516817+00:00",
   "status": "passed",
   "files": [
     {
@@ -71,7 +71,7 @@
       "status": 200,
       "content_type": "text/xml; charset=utf-8",
       "bytes": 590,
-      "sha256": "379a4c571318e9b5e05bd6bf3c755949346168582bf615b8c2afbd2db4a767cb",
+      "sha256": "6787b0d92bf70bd03b2bd86e20ddf3d33daaf7cd4709d7f0369d7dddd9b5991e",
       "cache_control": "no-cache"
     },
     {
@@ -822,8 +822,8 @@
       "path": "/manager/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 18698,
-      "sha256": "479961fae2481c52d7079c257dd3b6b7af8061b1971ed7ce8d289ca6cd9ddc49",
+      "bytes": 19661,
+      "sha256": "94c88660aa42d665740b6eb13c6fa7bcaf5667c34a42466c2c107a69e9b0e647",
       "cache_control": "no-cache"
     },
     {
@@ -838,16 +838,112 @@
       "path": "/manager/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 4797,
-      "sha256": "da1caf38a675dd1320c666bccabc87d80ee39a5d9d143230a25f31b7b2819d8b",
+      "bytes": 4725,
+      "sha256": "9f010c33eff54173b0171c83f9dab58b8cc6b1ae51da659c6f8dde57199d0d58",
       "cache_control": "no-cache"
     },
     {
       "path": "/manager/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 17359,
-      "sha256": "af2e7e6e2fb3d4bb0925922ccd9b5116689044f16a1286aa0e7cdae4fcde3f36",
+      "bytes": 22445,
+      "sha256": "90901d7b7b07d25fd1f86594532cac3b2b89f86204b3d6619ef6b8b2f529587a",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-osx-arm64.dmg",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 50064651,
+      "sha256": "7a475bd370cd97f1558100267774f0339d19b65e595dc28fbf575aa02d189b59",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-osx-arm64.dmg.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 109,
+      "sha256": "cc431ca75dd39b56eafe2608209bfe456085cf7c82535055c468575a9982fea5",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-win-x64-Setup.exe",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 53865318,
+      "sha256": "64a7586306b13e7d1df2b658ffb5b5e822965afd49ec4909a869e3bc4b9ab57f",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-win-x64-Setup.exe.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 113,
+      "sha256": "59377cc2b994c3ac79f9950672391099b949ab0264f23ad8778cb3da802a71c4",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-osx-x64.dmg",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 52306836,
+      "sha256": "8f0c4f1c65cd2e9781f4565c26d17a34d227bb3dac7dd1b605cd5e26cc863a69",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.7.0-Trial-osx-x64.dmg.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 107,
+      "sha256": "dc72809dc7e75097de0f54e285ebb50d3acda0d4938406a98e60c752d0ae5ff9",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/updates/osx-arm64/MyForeverManagerApp-0.7.0-osx-arm64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 45592824,
+      "sha256": "3f01fb69f70f8c6317e79661b194cd31a01546e71b0f42a958b506f0c8e57abe",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/osx-arm64/releases.osx-arm64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 282,
+      "sha256": "1886f02169ea7aff4df389efe8a582c29e47ba11e5479bd4bdfd92890d758a6e",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/updates/win-x64/MyForeverManagerApp-0.7.0-win-x64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 46312806,
+      "sha256": "988a35c9cda68bfc0b68ef0203cea5cff963ee6780fef63ebc45db7e3251fd5e",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/win-x64/releases.win-x64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 280,
+      "sha256": "65ef6aa07f7050ad5960fc8ce8562e60aeed60b08ef699baf5b8df2f00caf9aa",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/updates/osx-x64/MyForeverManagerApp-0.7.0-osx-x64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 48225439,
+      "sha256": "1b91376ad7ee1d5013174f468fef0557c6ac00a5ccbae26167a84d0043bdd624",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/osx-x64/releases.osx-x64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 280,
+      "sha256": "e39dd09e2c1dd2222bc8c649765c8cd3a61f882cd67daf64c5fd8b955e9e11a0",
       "cache_control": "no-cache"
     },
     {
@@ -907,14 +1003,6 @@
       "cache_control": "public, max-age=31536000, immutable"
     },
     {
-      "path": "/manager/updates/osx-arm64/releases.osx-arm64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 282,
-      "sha256": "7e195e6967fa3013076445a65e3752cc3f9a104d6588e9fba5c8753fd1e8cba2",
-      "cache_control": "no-cache"
-    },
-    {
       "path": "/manager/updates/win-x64/MyForeverManagerApp-0.5.0-win-x64-full.nupkg",
       "status": 200,
       "content_type": "application/zip",
@@ -923,28 +1011,12 @@
       "cache_control": "public, max-age=31536000, immutable"
     },
     {
-      "path": "/manager/updates/win-x64/releases.win-x64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 280,
-      "sha256": "3857836f52d7ff3b4742367ee5850234d7afd029d5e84cf245d24f96d990cd3c",
-      "cache_control": "no-cache"
-    },
-    {
       "path": "/manager/updates/osx-x64/MyForeverManagerApp-0.5.0-osx-x64-full.nupkg",
       "status": 200,
       "content_type": "application/zip",
       "bytes": 48288567,
       "sha256": "d4083ea0260d213f443a8e5f0653b2bb6061cd43731bb51d06b32d84ccd38bf4",
       "cache_control": "public, max-age=31536000, immutable"
-    },
-    {
-      "path": "/manager/updates/osx-x64/releases.osx-x64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 280,
-      "sha256": "8b4b1fdb601ce1eeb9f2716401c129ddfe6187b1588ed1123d6acf985862f698",
-      "cache_control": "no-cache"
     },
     {
       "path": "/manager/downloads/MyForeverManager-0.4.0-Trial-win-x64.zip",

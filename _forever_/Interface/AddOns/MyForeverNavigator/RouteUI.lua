@@ -2,7 +2,7 @@ local _, NS = ...
 local ui, state, candidates, mapCount, page, catalogue
 local zones, byMap, selectedMap, choosingMap
 local pageSize = 5
-local pendingStatus, notice, submittedQuestion
+local notice, submittedQuestion
 local function useState(nextState)
     state, candidates, page = nextState, {}, 1
 end
@@ -67,8 +67,8 @@ function NS.RefreshRoutePlanner()
             ui.detail:SetText(instruction and instruction ~= "" and instruction.."\n"..detail or detail)
         end
     else
-        ui.title:SetText(pendingStatus == "pending" and "交给我的无限客户端" or pendingStatus == "error" and "问路需要处理" or "问任务或目的地")
-        ui.detail:SetText(notice or "例如「这个任务怎么做」或「我要去铁炉堡」。复杂问题可交给我的无限客户端，已确认的路线可直接复用。")
+        ui.title:SetText("查找路线")
+        ui.detail:SetText(notice or "输入地点或「我要去铁炉堡」，选择各站后生成路线。任务目标请用任务日志中的「导航」。")
     end
     for i,row in ipairs(ui.rows) do
         local k = (page-1)*pageSize+i
@@ -93,16 +93,10 @@ function NS.RefreshRoutePlanner()
     ui.ground:SetShown(plan and (plan.hasUnconfirmedFlights or state.noUnconfirmedFlights) or false)
     ui.ground.label:SetText(state and state.noUnconfirmedFlights and "允许待开航点" or "避开待开航点")
     ui.repick:SetShown(state~=nil and ((state.index or 1)>1 or plan~=nil))
-    local waiting = pendingStatus == "pending"
-    ui.copy:SetShown(waiting)
-    ui.exchange.holder:SetShown(waiting)
-    ui.outgoing.holder:SetShown(waiting)
-    ui.cancel:SetShown(pendingStatus == "pending" or pendingStatus == "error")
-    ui.search.label:SetText(pendingStatus == "error" and "重新提问" or "问路")
+    ui.search.label:SetText("查找路线")
 end
 
 local function begin(input, preferredID)
-    NS.CancelClientQuestion()
     submittedQuestion=NS.CleanText(input,180)
     local nextState, reason
     if preferredID then
@@ -113,86 +107,35 @@ local function begin(input, preferredID)
         nextState,reason=NS.NewRouteQuery(input)
     end
     state,candidates,page=nextState,{},1
-    pendingStatus, notice = nil, nil
+    notice = nil
     if state and not state.plan then refreshCandidates() end
     NS.RefreshRoutePlanner()
     if reason then ui.detail:SetText(reason) end
 end
 
-local function receive()
-    local status, message = NS.ClientQuestionStatus()
-    local nextState, reason
-    if status == "ready" then
-        nextState, reason = NS.BuildClientRouteState()
-        if not nextState then status = "error" end
-    end
-    pendingStatus = status ~= "ready" and status or nil
-    notice = reason or message
-    if status == "pending" and message ~= "正在等待游戏载入任务日志。" then
-        notice = "复制下方问题码，在客户端「游戏问路」点「粘贴问题并询问」。答复就绪后，复制并粘到下框。"
-    end
-    useState(nextState)
-    if state and not state.plan then refreshCandidates() end
-    NS.RefreshRoutePlanner()
-end
-
-local function ask(input,forceClient)
+local function ask(input)
     ui.query:ClearFocus()
-    local cached = NS.LookupClientRouteState(input) or (not forceClient and NS.KnownPlaceRoute(input))
-    if cached then
-        if MyForeverNavigatorOutbox then NS.CancelClientQuestion() end
-        submittedQuestion, pendingStatus, notice = cached.question or input, nil, nil
-        useState(cached)
+    local known = NS.KnownPlaceRoute(input)
+    if known then
+        submittedQuestion, notice = known.question or input, nil
+        useState(known)
         if not state.plan then refreshCandidates() end
         NS.RefreshRoutePlanner()
         return
     end
-    local request, err = NS.SubmitClientQuestion(input, nil, pendingStatus == "error")
-    if not request then
-        NS.RefreshRoutePlanner()
-        ui.detail:SetText(err)
-        return
-    end
-    ui.outgoing:SetText(NS.ExportClientQuestion() or "")
-    request.delivery="clipboard"
-    submittedQuestion=request.question
-    ui.exchange:SetText("")
-    receive()
+    begin(input)
 end
 
-function NS.RestoreClientQuestion()
-    local request = MyForeverNavigatorOutbox
-    if not ui or type(request) ~= "table" or not request.id or NS.ClientQuestionStatus() == "none" then return end
-    NS.ToggleUI(true)
-    ui.open("route")
-    submittedQuestion=request.question
-    ui.outgoing:SetText(NS.ExportClientQuestion() or "")
-    ui.query:SetText(request.question)
-    receive()
-end
-
--- Quest-log data can arrive after the first world-entry event.
-function NS.RefreshClientQuestion()
-    local box=MyForeverNavigatorOutbox
-    if not ui or not ui.query:IsVisible() or type(box)~="table" or box.question~=submittedQuestion then return end
-    if pendingStatus then
-        if NS.ClientQuestionStatus()~=pendingStatus then receive() end
-    elseif state and state.clientSteps and not state.plan and #(candidates or {})==0 then
-        refreshCandidates()
-        NS.RefreshRoutePlanner()
-    end
-end
-
-function NS.OpenRoutePlanner(input, preferredID, askClient)
+function NS.OpenRoutePlanner(input, preferredID)
     NS.ToggleUI(true)
     if not ui then return end
     ui.open("route")
     if input and input~="" then
         ui.query:SetText(input)
-        if preferredID or (not askClient and (input:match("^MFN%d") or input:match("^/mynav +route +MFN%d"))) then
+        if preferredID or input:match("^MFN%d") or input:match("^/mynav +route +MFN%d") then
             begin(input,preferredID)
         else
-            ask(input,askClient)
+            ask(input)
         end
     elseif preferredID then
         local point=NS.GetPoint(preferredID)
@@ -218,7 +161,7 @@ function NS.CreateRoutePlanner(parent, widgets)
         ui.query:ClearFocus()
         ask(ui.query:GetText() or "")
     end
-    ui.query=widgets.input(parent,width-172,"哪个任务怎么做，或想去哪里？",0,0,true)
+    ui.query=widgets.input(parent,width-120,"想去哪里？",0,0,true)
     ui.query:SetMaxLetters(254)
     ui.query:SetScript("OnTextChanged",function(self)
         local value=self:GetText() or ""
@@ -226,10 +169,7 @@ function NS.CreateRoutePlanner(parent, widgets)
 
     end)
     ui.query:SetScript("OnEnterPressed",submit)
-    ui.search=action("问路",80,width-166,0,submit,"primary")
-    ui.localSearch=action("本地查找",80,width-80,0,function()
-        ui.query:ClearFocus();begin(ui.query:GetText() or "")
-    end,"quiet")
+    ui.search=action("查找路线",110,width-110,0,submit,"primary")
     ui.zones=action("按地图选",82,width-82,83,function()
         if selectedMap or choosingMap then selectedMap,choosingMap=nil,false else choosingMap=true end
         page=1;NS.RefreshRoutePlanner()
@@ -262,7 +202,7 @@ function NS.CreateRoutePlanner(parent, widgets)
         if not ok then ui.detail:SetText(err);return end
         if state.clientSteps then
             useState(nil)
-            pendingStatus,notice=nil,nil
+            notice=nil
         end
         NS.RefreshHUD();ui.open("navigation")
     end,"primary")
@@ -272,37 +212,6 @@ function NS.CreateRoutePlanner(parent, widgets)
         else state.index,state.plan,state.ids,state.source=1,nil,{},state.source=="cache" and "local" or state.source end
         state.noUnconfirmedFlights=nil
         refreshCandidates();NS.RefreshRoutePlanner()
-    end,"quiet")
-    ui.outgoing=widgets.input(parent,width-136,"问题码",136,-180,true)
-    ui.outgoing:SetMaxLetters(36864)
-    ui.exchange=widgets.input(parent,width,"把客户端答复粘贴在这里",0,-222,true)
-    ui.exchange:SetMaxLetters(36864)
-    local function importReply()
-        local ok,why=NS.ImportClientReply(ui.exchange:GetText() or "")
-        if not ok then ui.detail:SetText(why);return end
-        ui.exchange:ClearFocus()
-        ui.exchange:SetText("")
-        receive()
-    end
-    ui.exchange:SetScript("OnEnterPressed",importReply)
-    ui.exchange:SetScript("OnTextChanged",function(self)
-        local value=self:GetText() or ""
-        if self.hint then self.hint:SetShown(value=="") end
-        if value:sub(1,6)=="MFNA1~" and value:sub(-4)=="~END" then importReply() end
-    end)
-    ui.copy=action("选中问题码",124,0,180,function()
-        local code=NS.ExportClientQuestion()
-        if not code then return end
-        ui.outgoing:SetText(code)
-        ui.outgoing:SetFocus()
-        ui.outgoing:HighlightText()
-        ui.detail:SetText("按 Ctrl+C（Mac 可用 ⌘C）复制。客户端答复后，粘贴到下方答复框。")
-    end,"primary")
-    ui.cancel=action("取消问题",100,width-100,412,function()
-        NS.CancelClientQuestion()
-        submittedQuestion,pendingStatus,notice=nil,nil,nil
-        ui.exchange:ClearFocus();ui.exchange:SetText("")
-        useState(nil);NS.RefreshRoutePlanner()
     end,"quiet")
     ui.ground=action("避开待开航点",132,154,412,function()
         if not state or not state.plan then return end

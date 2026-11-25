@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using MyForeverManager.Core;
 
@@ -29,8 +30,11 @@ public sealed partial class MainWindow
     {
         var automaticManager = new CheckBox
         {
-            Content = "自动更新管理器（退出时安装）", IsChecked = settings.AutoUpdateManager,
-            FontSize = 12, MinHeight = 28
+            Content = "自动更新客户端",
+            IsChecked = settings.AutoUpdateManager,
+            FontSize = 12,
+            MinHeight = 26,
+            VerticalAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(automaticManager, "自动更新管理器自身");
         automaticManager.IsCheckedChanged += async (_, _) =>
@@ -43,38 +47,57 @@ public sealed partial class MainWindow
             {
                 settings.AutoUpdateManager = previous;
                 automaticManager.IsChecked = previous;
-                managerNotice.Text = "管理器自动更新选项未保存，请检查设置目录权限。";
+                managerNotice.Text = "客户端更新选项未保存。";
                 return;
             }
             if (!settings.AutoUpdateManager) managerCancellation?.Cancel();
             else await CheckManagerAsync(automatic: true);
             RefreshManagerUpdates();
         };
-        managerNotice = Text("", 12, false, Muted);
-        managerCheck = MakeButton("检查管理器更新", () => CheckManagerAsync(automatic: false));
-        managerRestart = MakeButton("重启并更新管理器", () =>
+
+        managerNotice = new TextBlock
+        {
+            Text = "",
+            FontSize = 12,
+            Foreground = Muted,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        managerCheck = MakeButton("检查客户端", () => CheckManagerAsync(automatic: false), compact: true);
+        managerRestart = MakeButton("重启更新", () =>
         {
             restartManager = true;
             Close(); // OnClosing first finishes/cancels any game-addon transaction.
             return Task.CompletedTask;
-        });
-        managerCheck.FontSize = managerRestart.FontSize = 12;
-        managerCheck.MinHeight = managerRestart.MinHeight = 30;
-        managerCheck.Padding = managerRestart.Padding = new Thickness(12, 5);
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal };
-        managerCheck.Margin = new Thickness(0, 0, 8, 0);
-        actions.Children.Add(managerCheck);
-        actions.Children.Add(managerRestart);
-        var panel = new StackPanel { Spacing = 4, Children = { automaticManager, managerNotice, actions } };
+        }, primary: true, compact: true);
+
+        var left = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+        left.Children.Add(automaticManager);
+        Grid.SetColumn(managerNotice, 1);
+        left.Children.Add(managerNotice);
+
+        var right = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { managerCheck, managerRestart }
+        };
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        row.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        row.Children.Add(right);
         RefreshManagerUpdates();
-        return panel;
+        return row;
     }
 
     private void RefreshManagerUpdates()
     {
         if (managerUpdates is null) return;
         managerNotice.Text = managerUpdates.ReadyRelease is { } ready && managerUpdates.Phase == ManagerAppUpdatePhase.Idle
-            ? $"管理器 v{ready.Version} 已下载，可重启更新。" : managerUpdates.Message;
+            ? $"客户端 v{ready.Version} 已就绪，可重启更新。"
+            : managerUpdates.Message;
         managerNotice.Foreground = managerUpdates.Phase == ManagerAppUpdatePhase.Failed ? Warning : Muted;
         managerCheck.IsEnabled = !managerUpdates.IsWorking && !exitRequested;
         managerRestart.IsVisible = managerUpdates.IsReady;

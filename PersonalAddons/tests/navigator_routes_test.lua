@@ -200,4 +200,31 @@ check(cached.source == "cache" and cached.plan.destinationID == "route-stop:ratc
 local road = assert(NS.NewRouteQuery("前往艾尔文森林的路口"))
 local crossings, regions = NS.GetRouteCandidates(road)
 check(regions >= 2 and #crossings >= 2, "same-name stops on different maps stay selectable")
+
+-- Multi-step zone switch catch-up: crossing into a downstream map without stepping
+-- inside the previous map's 30-yard transit stop advances automatically to the
+-- active step on the entered map, while never skipping explicit user destinations.
+faction = "Alliance"
+move(location(1453, 0.5, 0.5))
+local sentinelGoal = NS.GetPoint("npc-523-1436")
+local groundToWestfall = assert(NS.BuildRoute(sentinelGoal, nil, {noUnconfirmedFlights = true}))
+check(NS.StartRoute(groundToWestfall) and NS.GetActiveRoute().index == 1)
+-- Player rides out of Stormwind into Elwynn (1429) slightly off the gate coordinate (>30 yd):
+move(location(1429, 0.36, 0.55))
+check(NS.UpdateRouteProgress(), "crossing into Elwynn advances past Stormwind gate + Elwynn arrival gate")
+check(NS.GetPoint(NS.DB.activeID).mapID == 1429, "active step now targets Elwynn transit leg")
+-- Player rides across the bridge into Westfall (1436) without hitting 30 yd on Elwynn's side:
+move(location(1436, 0.58, 0.22))
+check(NS.UpdateRouteProgress(), "crossing into Westfall advances directly to Westfall destination")
+check(NS.DB.activeID == sentinelGoal.id and not NS.GetActiveRoute().complete, "destination in Westfall is now active")
+
+-- Multi-destination itinerary must NOT skip an unvisited user-chosen stop in an earlier map:
+move(location(1453, 0.2, 0.2))
+local swStop = assert(NS.AddCustom("暴风城必达站", 1453, 0.6, 0.6))
+local ifStop = assert(NS.AddCustom("铁炉堡终点站", 1455, 0.4, 0.4))
+local multiDest = assert(NS.BuildRoute({swStop.id, ifStop.id}))
+check(NS.StartRoute(multiDest) and NS.GetActiveRoute().index == 1)
+move(location(1455, 0.5, 0.5))
+check(not NS.UpdateRouteProgress() and NS.DB.activeID == swStop.id, "explicit unvisited user stop is never skipped on map switch")
+
 print("Navigator routes: " .. checks .. " checks passed")

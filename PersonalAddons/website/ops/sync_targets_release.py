@@ -127,6 +127,7 @@ def main():
     parser.add_argument('--zip', required=True, type=Path, dest='package')
     parser.add_argument('--notes', required=True, type=Path)
     parser.add_argument('--public', type=Path, default=ROOT / 'public')
+    parser.add_argument('--reuse-current', action='store_true', help='During publish, reuse audited current static binaries instead of uploading all history')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--publish', action='store_true')
@@ -137,7 +138,8 @@ def main():
             apply(args.public.absolute(), updates)
         print(json.dumps({'status': 'dry-run' if args.dry_run else 'synced', 'name': ADDON, 'version': release['version'], 'changed_files': list(updates), 'sha256': release['download']['sha256']}, ensure_ascii=False, indent=2))
         if args.publish:
-            for script, extra in [('verify_site.py', []), ('deploy.py', ['--execute']), ('verify_live.py', [])]:
+            deploy_args = ['--execute'] + (['--reuse-current'] if args.reuse_current else [])
+            for script, extra in [('verify_site.py', []), ('deploy.py', deploy_args), ('verify_live.py', [])]:
                 subprocess.run([sys.executable, str(ROOT / 'ops' / script), '--public', str(args.public.absolute()), *extra], check=True)
     except (ValueError, KeyError, OSError, zipfile.BadZipFile, ET.ParseError) as error:
         parser.exit(1, 'Targets release sync failed: ' + str(error) + '\n')

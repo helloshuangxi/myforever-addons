@@ -13,21 +13,23 @@ namespace MyForeverManager.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    // Suite palette, direction B "Midnight". Names kept from the light theme.
+    // Midnight dark theme palette.
     private static readonly IBrush Ink = Brush.Parse("#EEF1FF");
-    private static readonly IBrush Muted = Brush.Parse("#A3ABCB");
-    private static readonly IBrush Cream = Brush.Parse("#0A0E19");
-    private static readonly IBrush Line = Brush.Parse("#232B48");
+    private static readonly IBrush Muted = Brush.Parse("#9AA4C6");
+    private static readonly IBrush Bg = Brush.Parse("#0A0E19");
+    private static readonly IBrush Line = Brush.Parse("#202844");
     private static readonly IBrush Card = Brush.Parse("#121830");
     private static readonly IBrush Raised = Brush.Parse("#1B2242");
     private static readonly IBrush Well = Brush.Parse("#0D1222");
     private static readonly IBrush Accent = Brush.Parse("#7C93FF");
     private static readonly IBrush OnAccent = Brush.Parse("#0B1030");
+    private static readonly IBrush Success = Brush.Parse("#7AD9A8");
     private static readonly IBrush Warning = Brush.Parse("#FF9A7A");
+
     private readonly SettingsStore store;
     private readonly UpdateService service;
     private ManagerSettings settings = new();
-    private readonly Dictionary<string, AddonCard> cards = new();
+    private readonly Dictionary<string, AddonRow> rows = new();
     private readonly HashSet<string> pending = new(StringComparer.Ordinal);
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(60) };
     private readonly List<Control> mutationControls = [];
@@ -37,19 +39,18 @@ public sealed partial class MainWindow : Window
     private TextBlock lastCheckedText = new();
     private ProgressBar progressBar = new();
     private CheckBox automatic = new();
-    private BehaviorStatisticsView? behaviorView;
-    private bool busy, exitRequested, changingControls, dashboard, dialogOpen, behaviorTabSelected;
+    private bool busy, exitRequested, changingControls, dashboard, dialogOpen;
 
     public MainWindow(SettingsStore store, string? startupMessage, bool alreadyRunning)
     {
         this.store = store;
         service = new UpdateService(store.DirectoryPath);
-        Title = "我的无限 · 插件管理、行为统计与问路";
-        Width = 1080;
-        Height = 840;
-        MinWidth = 760;
-        MinHeight = 640;
-        Background = Cream;
+        Title = "我的无限";
+        Width = 740;
+        Height = 610;
+        MinWidth = 620;
+        MinHeight = 520;
+        Background = Bg;
         Foreground = Ink;
         FontSize = 14;
         FontFamily = new FontFamily("PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif");
@@ -57,12 +58,8 @@ public sealed partial class MainWindow : Window
             if (icon is not null) Icon = new WindowIcon(icon);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Closing += OnClosing;
-        Closed += (_, _) => { timer.Stop(); SuspendNavigator(); CloseManagerUpdates(); behaviorView?.Dispose(); service.Dispose(); operationCancellation?.Dispose(); };
-        PropertyChanged += (_, change) =>
-        {
-            if (change.Property == WindowStateProperty)
-                behaviorView?.SetActive(behaviorTabSelected && WindowState != WindowState.Minimized);
-        };
+        Closed += (_, _) => { timer.Stop(); CloseManagerUpdates(); service.Dispose(); operationCancellation?.Dispose(); };
+
         timer.Tick += async (_, _) =>
         {
             if (!exitRequested && DateTimeOffset.UtcNow - lastManagerAttempt >= TimeSpan.FromMinutes(30))
@@ -74,9 +71,12 @@ public sealed partial class MainWindow : Window
 
         if (alreadyRunning || startupMessage is not null)
         {
-            var close = MakeButton("关闭", () => { Close(); return Task.CompletedTask; }, true);
-            Content = new StackPanel { Margin = new Thickness(42), Spacing = 24, Children =
-                { Text("我的无限", 30, true), Text(startupMessage ?? "程序已经在运行。"), close } };
+            var close = MakeButton("关闭", () => { Close(); return Task.CompletedTask; }, primary: true);
+            Content = new StackPanel
+            {
+                Margin = new Thickness(32), Spacing = 18,
+                Children = { Text("我的无限", 24, true), Text(startupMessage ?? "程序已经在运行。"), close }
+            };
             return;
         }
 
@@ -100,18 +100,27 @@ public sealed partial class MainWindow : Window
 
     private static TextBlock Text(string value, double size = 14, bool bold = false, IBrush? color = null) => new()
     {
-        Text = value, FontSize = size, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
-        Foreground = color ?? Ink, TextWrapping = TextWrapping.Wrap
+        Text = value,
+        FontSize = size,
+        FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
+        Foreground = color ?? Ink,
+        TextWrapping = TextWrapping.Wrap
     };
 
-    private static Button MakeButton(string label, Func<Task> action, bool primary = false)
+    private static Button MakeButton(string label, Func<Task> action, bool primary = false, bool compact = false)
     {
         var button = new Button
         {
-            Content = label, Padding = new Thickness(18, 11), MinHeight = 42,
-            CornerRadius = new CornerRadius(10), FontWeight = FontWeight.SemiBold,
-            Background = primary ? Accent : Raised, Foreground = primary ? OnAccent : Ink,
-            BorderBrush = primary ? Accent : Raised, BorderThickness = new Thickness(1)
+            Content = label,
+            Padding = compact ? new Thickness(12, 5) : new Thickness(16, 8),
+            MinHeight = compact ? 30 : 36,
+            FontSize = compact ? 12 : 13,
+            CornerRadius = new CornerRadius(8),
+            FontWeight = FontWeight.SemiBold,
+            Background = primary ? Accent : Raised,
+            Foreground = primary ? OnAccent : Ink,
+            BorderBrush = primary ? Accent : Line,
+            BorderThickness = new Thickness(1)
         };
         button.Click += async (_, _) => await action();
         return button;
@@ -119,40 +128,54 @@ public sealed partial class MainWindow : Window
 
     private static Border Surface(Control child, Thickness? padding = null) => new()
     {
-        Background = Card, BorderBrush = Line, BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(16), Padding = padding ?? new Thickness(24), Child = child
+        Background = Card,
+        BorderBrush = Line,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(12),
+        Padding = padding ?? new Thickness(18, 14),
+        Child = child
     };
-
-    private StackPanel Shell(string eyebrow, string title, string subtitle)
-    {
-        var column = new StackPanel { Margin = new Thickness(36, 28, 36, 30), Spacing = 22 };
-        column.Children.Add(Text(eyebrow, 12, true, Muted));
-        column.Children.Add(new StackPanel { Spacing = 8, Children = { Text(title, 31, true), Text(subtitle, 14, false, Muted) } });
-        Content = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        return column;
-    }
 
     private void ShowSetup(string? message = null)
     {
-        SuspendNavigator();
         var canCancel = dashboard;
         dashboard = false;
-        behaviorTabSelected = false;
-        behaviorView?.Dispose();
-        behaviorView = null;
         mutationControls.Clear();
-        cards.Clear();
-        var column = Shell($"AFABIAOGE.XYZ  /  v{ManagerVersion.Current} 试用版", "先找到你的魔兽世界", "目录只需设置一次。之后在这里管理聊天、商业技能助手、世界向导和目标选择。");
-        var panel = new StackPanel { Spacing = 18 };
-        panel.Children.Add(Text("1  选择游戏安装目录", 18, true));
-        panel.Children.Add(Text("可选择 World of Warcraft、_forever_，或其中的 Interface / AddOns 文件夹。仅适用于国服《魔兽世界：无限》。", 14, false, Muted));
+        rows.Clear();
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(24, 22, 24, 16), RowSpacing = 14 };
+        var column = new StackPanel { Spacing = 16 };
+
+        var header = new StackPanel { Spacing = 4 };
+        header.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10,
+            Children =
+            {
+                Text("我的无限", 22, true),
+                new Border
+                {
+                    Background = Raised, CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center,
+                    Child = Text($"v{ManagerVersion.Current}", 11, true, Muted)
+                }
+            }
+        });
+        header.Children.Add(Text("选择国服《魔兽世界：无限》安装目录，勾选需要管理的插件。", 13, false, Muted));
+        column.Children.Add(header);
+
+        var panel = new StackPanel { Spacing = 14 };
+        panel.Children.Add(Text("游戏目录", 14, true));
         var directory = new TextBox
         {
-            Text = settings.GameDirectory, Watermark = OperatingSystem.IsWindows() ? @"例如 D:\World of Warcraft" : "例如 /Applications/World of Warcraft",
-            MinHeight = 44, VerticalContentAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch
+            Text = settings.GameDirectory,
+            Watermark = OperatingSystem.IsWindows() ? @"例如 D:\World of Warcraft" : "例如 /Applications/World of Warcraft",
+            MinHeight = 38,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetName(directory, "魔兽世界安装目录");
-        var choose = MakeButton("浏览文件夹", async () =>
+        var choose = MakeButton("浏览", async () =>
         {
             try
             {
@@ -161,149 +184,216 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex) { await NoticeAsync("无法打开文件夹选择器", FriendlyError(ex) + "\n也可以直接在输入框填写目录。"); }
         });
-        var pathRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+        var pathRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
         pathRow.Children.Add(directory); Grid.SetColumn(choose, 1); pathRow.Children.Add(choose);
         panel.Children.Add(pathRow);
-        panel.Children.Add(Text("2  选择要管理的插件", 18, true));
+        panel.Children.Add(Text("支持选择 World of Warcraft、_forever_、Interface 或 AddOns 文件夹。", 12, false, Muted));
+
+        panel.Children.Add(Text("管理插件", 14, true));
         var selections = new Dictionary<string, CheckBox>();
+        var list = new StackPanel { Spacing = 8 };
         foreach (var addon in AddonCatalog.All)
         {
-            var selected = new CheckBox { Content = addon.DisplayName, IsChecked = string.IsNullOrEmpty(settings.GameDirectory) || settings.ManagedAddons.Contains(addon.Id), FontSize = 16 };
+            var selected = new CheckBox
+            {
+                Content = addon.DisplayName,
+                IsChecked = string.IsNullOrEmpty(settings.GameDirectory) || settings.ManagedAddons.Contains(addon.Id),
+                FontSize = 14,
+                FontWeight = FontWeight.SemiBold
+            };
             selections[addon.Id] = selected;
-            panel.Children.Add(new StackPanel { Spacing = 3, Children = { selected, Text(addon.Description, 13, false, Muted) } });
+            list.Children.Add(new StackPanel { Spacing = 2, Children = { selected, Text(addon.Description, 12, false, Muted) } });
         }
-        var auto = new CheckBox { Content = "自动安装所选插件，并在有新版本时自动更新", IsChecked = settings.AutoUpdate };
+        panel.Children.Add(list);
+
+        var auto = new CheckBox { Content = "自动下载并更新已勾选插件（游戏中暂缓）", IsChecked = settings.AutoUpdate, FontSize = 13 };
         panel.Children.Add(auto);
-        panel.Children.Add(Text("程序运行期间每 30 分钟检查一次；游戏运行时等待退出后再安装。可以最小化程序继续管理，关闭窗口即退出。", 13, false, Muted));
-        var error = Text(message ?? "", 13, false, Warning);
+
+        var error = Text(message ?? "", 12, false, Warning);
+        error.IsVisible = !string.IsNullOrWhiteSpace(message);
         panel.Children.Add(error);
-        var start = MakeButton("保存并开始管理", async () =>
+
+        var start = MakeButton("保存并开始", async () =>
         {
             try
             {
                 var resolved = GamePaths.Resolve(directory.Text?.Trim() ?? "");
                 var selectedIds = selections.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToList();
-                if (selectedIds.Count == 0) { error.Text = "请至少选择一个要管理的插件。"; return; }
-                var next = new ManagerSettings { GameDirectory = resolved, ManagedAddons = selectedIds, AutoUpdate = auto.IsChecked == true, AutoUpdateManager = settings.AutoUpdateManager };
+                if (selectedIds.Count == 0)
+                {
+                    error.Text = "请至少选择一个插件。";
+                    error.IsVisible = true;
+                    return;
+                }
+                var next = new ManagerSettings
+                {
+                    GameDirectory = resolved,
+                    ManagedAddons = selectedIds,
+                    AutoUpdate = auto.IsChecked == true,
+                    AutoUpdateManager = settings.AutoUpdateManager
+                };
                 store.Save(next);
                 settings = next;
                 pending.Clear();
                 ShowDashboard();
                 await RunAsync(() => CheckAndUpdateAsync(settings.AutoUpdate));
             }
-            catch (Exception ex) { error.Text = FriendlyError(ex); }
-        }, true);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { start } };
+            catch (Exception ex)
+            {
+                error.Text = FriendlyError(ex);
+                error.IsVisible = true;
+            }
+        }, primary: true);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { start } };
         if (canCancel)
             actions.Children.Add(MakeButton("取消", async () => { ShowDashboard(); await RunAsync(() => CheckAndUpdateAsync(settings.AutoUpdate)); }));
         panel.Children.Add(actions);
+
         column.Children.Add(Surface(panel));
-        column.Children.Add(Text("更新时校验 SHA-256，并保留上一版插件备份。个人设置和聊天记录所在的 WTF 目录保持原样。", 13, false, Muted));
-        column.Children.Add(ManagerUpdatesPanel());
+        column.Children.Add(Text("仅更新已勾选的插件目录，校验 SHA-256 并保留上一版备份，不改动 WTF 设置。", 12, false, Muted));
+
+        var scroll = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        root.Children.Add(scroll);
+
+        var footer = new StackPanel
+        {
+            Spacing = 10,
+            Children = { new Border { Height = 1, Background = Line }, ManagerUpdatesPanel() }
+        };
+        Grid.SetRow(footer, 1);
+        root.Children.Add(footer);
+        Content = root;
     }
 
     private void ShowDashboard()
     {
-        SuspendNavigator();
-        behaviorView?.Dispose();
         dashboard = true;
-        cards.Clear();
+        rows.Clear();
         mutationControls.Clear();
-        var column = new StackPanel { Margin = new Thickness(36, 24, 36, 30), Spacing = 22 };
-        column.Children.Add(new StackPanel { Spacing = 8, Children =
+
+        var root = new Grid
         {
-            Text("你的插件，一处管理。", 28, true),
-            Text("从作者官网检查与安装更新。聊天、商业技能助手、世界向导和目标选择，分别维护。", 14, false, Muted)
-        } });
-        var location = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 20 };
-        var directoryText = Text(settings.GameDirectory, 14, true);
+            RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+            Margin = new Thickness(24, 18, 24, 14),
+            RowSpacing = 12
+        };
+
+        // Top bar: brand + version + website + check updates.
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        var brand = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                Text("我的无限", 20, true),
+                new Border
+                {
+                    Background = Raised, CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center,
+                    Child = Text($"v{ManagerVersion.Current}", 11, true, Muted)
+                }
+            }
+        };
+        var website = MakeButton("官网", () => OpenLinkAsync("https://afabiaoge.xyz/manager/"), compact: true);
+        var check = MakeButton("检查更新", () => RunAsync(() => CheckAndUpdateAsync(settings.AutoUpdate)), primary: true);
+        mutationControls.Add(check);
+        var topActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
+            Children = { website, check }
+        };
+        header.Children.Add(brand);
+        Grid.SetColumn(topActions, 1);
+        header.Children.Add(topActions);
+        root.Children.Add(header);
+
+        // Main content: compact directory/auto-update bar + 4 clean addon rows.
+        var body = new StackPanel { Spacing = 10 };
+
+        var settingsGrid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12,
+            RowSpacing = 8
+        };
+        var directoryText = new TextBlock
+        {
+            Text = settings.GameDirectory,
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = Ink,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
         ToolTip.SetTip(directoryText, GamePaths.AddonsDirectory(settings.GameDirectory));
-        location.Children.Add(new StackPanel { Spacing = 5, Children = { Text("游戏目录", 12, false, Muted), directoryText } });
-        var changeDirectory = MakeButton("更换目录", () => { ShowSetup(); return Task.CompletedTask; });
-        Grid.SetColumn(changeDirectory, 1); location.Children.Add(changeDirectory); mutationControls.Add(changeDirectory);
-        column.Children.Add(Surface(location, new Thickness(20, 16)));
-        automatic = new CheckBox { Content = "自动安装 / 更新已勾选插件", IsChecked = settings.AutoUpdate };
+        var pathInfo = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+        var pathLabel = Text("游戏目录", 12, false, Muted);
+        pathLabel.VerticalAlignment = VerticalAlignment.Center;
+        pathInfo.Children.Add(pathLabel);
+        Grid.SetColumn(directoryText, 1);
+        pathInfo.Children.Add(directoryText);
+        var changeDirectory = MakeButton("更换目录", () => { ShowSetup(); return Task.CompletedTask; }, compact: true);
+        mutationControls.Add(changeDirectory);
+
+        automatic = new CheckBox { Content = "自动更新已勾选插件", IsChecked = settings.AutoUpdate, FontSize = 13 };
         automatic.IsCheckedChanged += async (_, _) =>
         {
             if (changingControls || busy) return;
             var nextValue = automatic.IsChecked == true;
             var old = settings.AutoUpdate;
             settings.AutoUpdate = nextValue;
-            if (!TrySave()) { settings.AutoUpdate = old; changingControls = true; automatic.IsChecked = old; changingControls = false; return; }
-            if (!nextValue) { pending.Clear(); SetStatus("自动更新已关闭，可手动检查和安装。"); }
+            if (!TrySave())
+            {
+                settings.AutoUpdate = old;
+                changingControls = true; automatic.IsChecked = old; changingControls = false;
+                return;
+            }
+            if (!nextValue) { pending.Clear(); SetStatus("已关闭自动更新，可手动下载或更新。"); }
             else await RunAsync(() => CheckAndUpdateAsync(true));
         };
-        var check = MakeButton("立即检查更新", () => RunAsync(() => CheckAndUpdateAsync(settings.AutoUpdate)), true);
-        mutationControls.Add(automatic); mutationControls.Add(check);
-        var controls = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        controls.Children.Add(new StackPanel { Spacing = 4, Children = { automatic, Text("运行期间每 30 分钟检查；游戏中暂缓安装。", 12, false, Muted) } });
-        Grid.SetColumn(check, 1); controls.Children.Add(check); column.Children.Add(controls);
+        mutationControls.Add(automatic);
 
-        var cardGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 18, RowSpacing = 18 };
-        var cardSurfaces = new List<Border>();
+        lastCheckedText = Text("每 30 分钟检查 · 游戏中暂缓", 12, false, Muted);
+        lastCheckedText.VerticalAlignment = VerticalAlignment.Center;
+
+        settingsGrid.Children.Add(pathInfo);
+        Grid.SetColumn(changeDirectory, 1); settingsGrid.Children.Add(changeDirectory);
+        Grid.SetRow(automatic, 1); settingsGrid.Children.Add(automatic);
+        Grid.SetRow(lastCheckedText, 1); Grid.SetColumn(lastCheckedText, 1); settingsGrid.Children.Add(lastCheckedText);
+        body.Children.Add(Surface(settingsGrid, new Thickness(16, 12)));
+
+        var addonList = new StackPanel { Spacing = 8 };
         foreach (var addon in AddonCatalog.All)
         {
-            var card = new AddonCard(addon, this);
-            cards.Add(addon.Id, card);
-            cardSurfaces.Add(card.Surface); cardGrid.Children.Add(card.Surface);
+            var row = new AddonRow(addon, this);
+            rows.Add(addon.Id, row);
+            addonList.Children.Add(row.Surface);
         }
-        void ArrangeCards()
-        {
-            var columns = cardGrid.Bounds.Width >= 1280 ? 4 : 2;
-            cardGrid.ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", columns)));
-            cardGrid.RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (cardSurfaces.Count + columns - 1) / columns)));
-            for (var index = 0; index < cardSurfaces.Count; index++)
-            {
-                Grid.SetColumn(cardSurfaces[index], index % columns);
-                Grid.SetRow(cardSurfaces[index], index / columns);
-            }
-        }
-        cardGrid.SizeChanged += (_, _) => ArrangeCards();
-        ArrangeCards();
-        column.Children.Add(cardGrid);
-        statusText = Text("准备检查插件版本…", 14, false, Muted);
-        lastCheckedText = Text("", 12, false, Muted);
-        progressBar = new ProgressBar { Height = 3, IsVisible = false, IsIndeterminate = true };
-        column.Children.Add(new StackPanel { Spacing = 9, Children = { progressBar, statusText, lastCheckedText } });
+        body.Children.Add(addonList);
 
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        footer.Children.Add(MakeButton("访问官网", () => OpenLinkAsync("https://afabiaoge.xyz/manager/")));
-        footer.Children.Add(MakeButton("最小化继续运行", () => { WindowState = WindowState.Minimized; return Task.CompletedTask; }));
-        footer.Children.Add(MakeButton("退出程序", () => { Close(); return Task.CompletedTask; }));
-        column.Children.Add(footer);
-        column.Children.Add(Text("更新只管理所选插件目录，保留 WTF。关闭窗口会退出程序；当前试用版不设置开机启动。", 12, false, Muted));
+        var scroll = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(scroll, 1);
+        root.Children.Add(scroll);
 
-        behaviorView = new BehaviorStatisticsView(new BehaviorDataService(store.DirectoryPath), settings.GameDirectory, new BehaviorAiSettingsStore(store.DirectoryPath));
-        var tabs = new TabControl
+        // Footer: progress + status + 1-line client self-update strip.
+        statusText = Text("正在准备检查插件版本…", 12, false, Muted);
+        progressBar = new ProgressBar { Height = 2, IsVisible = false, IsIndeterminate = true };
+        var footer = new StackPanel
         {
-            Items =
+            Spacing = 8,
+            Children =
             {
-                new TabItem { Header = "插件管理", Content = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } },
-                new TabItem { Header = "行为统计", Content = behaviorView },
-                new TabItem { Header = "游戏问路", Content = BuildNavigatorPage() }
-            },
-            SelectedIndex = 1
-        };
-        AutomationProperties.SetName(tabs, "我的无限功能页");
-        var statistics = behaviorView;
-        behaviorTabSelected = true;
-        tabs.SelectionChanged += (_, _) =>
-        {
-            behaviorTabSelected = tabs.SelectedIndex == 1;
-            statistics.SetActive(behaviorTabSelected && WindowState != WindowState.Minimized);
-        };
-        statistics.SetActive(WindowState != WindowState.Minimized);
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        root.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(36, 24, 36, 18), Spacing = 5, Children =
-            {
-                Text("我的无限", 23, true),
-                Text($"v{ManagerVersion.Current} 试用版  ·  插件管理、行为统计与问路", 12, false, Muted),
+                progressBar,
+                statusText,
+                new Border { Height = 1, Background = Line },
                 ManagerUpdatesPanel()
             }
-        });
-        Grid.SetRow(tabs, 1); root.Children.Add(tabs);
+        };
+        Grid.SetRow(footer, 2);
+        root.Children.Add(footer);
+
         Content = root;
         ApplyEnabledState();
     }
@@ -334,80 +424,80 @@ public sealed partial class MainWindow : Window
     {
         var failures = 0;
         var updates = 0;
-        SetStatus("正在连接 afabiaoge.xyz，检查最新版本…");
+        SetStatus("正在检查最新版本…");
         foreach (var addon in AddonCatalog.All)
         {
             Token.ThrowIfCancellationRequested();
             try
             {
                 var status = await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, Token), Token);
-                cards[addon.Id].Update(status);
+                rows[addon.Id].Update(status);
                 if (status.Error is not null) { failures++; continue; }
                 var managed = settings.ManagedAddons.Contains(addon.Id);
                 if (!managed || !status.CanInstall) { pending.Remove(addon.Id); continue; }
                 updates++;
                 if (allowAutomatic || pending.Contains(addon.Id))
                 {
-                    if (GameProcesses.IsGameRunning()) { pending.Add(addon.Id); cards[addon.Id].SetNotice("等待游戏退出后安装"); }
+                    if (GameProcesses.IsGameRunning()) { pending.Add(addon.Id); rows[addon.Id].SetNotice("等待游戏退出后安装"); }
                     else
                     {
                         try { await InstallOneAsync(addon, status); }
                         catch (OperationCanceledException) { throw; }
                         catch (Exception ex)
                         {
-                            if (GameProcesses.IsGameRunning()) { pending.Add(addon.Id); cards[addon.Id].SetNotice("等待游戏退出后安装"); }
-                            else { failures++; pending.Remove(addon.Id); cards[addon.Id].SetNotice(FriendlyError(ex), true); }
+                            if (GameProcesses.IsGameRunning()) { pending.Add(addon.Id); rows[addon.Id].SetNotice("等待游戏退出后安装"); }
+                            else { failures++; pending.Remove(addon.Id); rows[addon.Id].SetNotice(FriendlyError(ex), true); }
                         }
                     }
                 }
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { failures++; cards[addon.Id].SetNotice(FriendlyError(ex), true); }
+            catch (Exception ex) { failures++; rows[addon.Id].SetNotice(FriendlyError(ex), true); }
         }
         lastCheck = DateTimeOffset.UtcNow;
-        lastCheckedText.Text = $"上次检查：{DateTime.Now:MM-dd HH:mm}  ·  来源：afabiaoge.xyz";
-        if (pending.Count > 0) SetStatus($"有 {pending.Count} 个插件等待游戏退出，程序将每分钟重试。");
-        else if (failures > 0) SetStatus($"{failures} 个插件未能完成检查或更新，请查看卡片提示后重试。", true);
-        else if (updates > 0 && !allowAutomatic) SetStatus("发现可安装的版本，点击对应插件的安装 / 更新按钮。");
-        else SetStatus("检查完成，已管理插件的版本状态见上方。");
+        lastCheckedText.Text = $"上次检查 {DateTime.Now:HH:mm}";
+        if (pending.Count > 0) SetStatus($"有 {pending.Count} 个插件等待游戏退出，退出后将自动安装。");
+        else if (failures > 0) SetStatus($"{failures} 个插件检查或更新失败，请稍后重试。", true);
+        else if (updates > 0 && !allowAutomatic) SetStatus($"发现 {updates} 个可下载或更新的插件。");
+        else SetStatus("全部已勾选插件均为最新版本。");
     }
 
     private async Task InstallOneAsync(AddonDefinition addon, AddonStatus status)
     {
         if (status.Latest is null || !status.CanInstall) return;
-        var reporter = new Progress<string>(message => { SetStatus(message); cards[addon.Id].SetNotice(message); });
+        var reporter = new Progress<string>(message => { SetStatus(message); rows[addon.Id].SetNotice(message); });
         await Task.Run(() => service.InstallAsync(addon, status.Latest, settings.GameDirectory, reporter, Token), Token);
         pending.Remove(addon.Id);
-        cards[addon.Id].Update(await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, Token), Token));
-        cards[addon.Id].SetNotice("安装完成，启动游戏后生效");
-        SetStatus($"{addon.DisplayName} 已更新。可以启动游戏了。");
+        rows[addon.Id].Update(await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, Token), Token));
+        rows[addon.Id].SetNotice("安装完成，启动游戏后生效");
+        SetStatus($"{addon.DisplayName} 已更新，启动游戏后生效。");
     }
 
-    private Task InstallRequestedAsync(AddonCard card) => RunAsync(async () =>
+    private Task InstallRequestedAsync(AddonRow row) => RunAsync(async () =>
     {
-        var status = await Task.Run(() => service.CheckAsync(card.Addon, settings.GameDirectory, Token), Token);
-        card.Update(status);
+        var status = await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, Token), Token);
+        row.Update(status);
         if (status.Error is not null) { SetStatus(status.Error, true); return; }
-        if (!status.CanInstall) { SetStatus("当前无需更新。"); return; }
+        if (!status.CanInstall) { SetStatus("当前已是最新版本。"); return; }
         if (GameProcesses.IsGameRunning())
         {
-            pending.Add(card.Addon.Id); card.SetNotice("等待游戏退出后安装");
-            SetStatus("游戏正在运行。退出游戏后，管理器将自动继续安装。"); return;
+            pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
+            SetStatus("游戏正在运行，退出游戏后将自动安装。"); return;
         }
-        try { await InstallOneAsync(card.Addon, status); }
+        try { await InstallOneAsync(row.Addon, status); }
         catch (Exception) when (!Token.IsCancellationRequested && GameProcesses.IsGameRunning())
         {
-            pending.Add(card.Addon.Id); card.SetNotice("等待游戏退出后安装");
-            SetStatus("检测到游戏启动，安装已暂缓。退出游戏后将继续。");
+            pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
+            SetStatus("检测到游戏启动，安装已暂缓。退出游戏后继续。");
         }
     });
 
-    private async Task RestoreRequestedAsync(AddonCard card)
+    private async Task RestoreRequestedAsync(AddonRow row)
     {
         if (busy) return;
         bool yes;
         dialogOpen = true;
-        try { yes = await ConfirmAsync("恢复上一版", $"将恢复「{card.Addon.DisplayName}」的上一版备份。\n\n恢复成功后会关闭自动更新，以保留恢复后的版本。个人设置和聊天记录不受影响。"); }
+        try { yes = await ConfirmAsync("恢复上一版", $"将恢复「{row.Addon.DisplayName}」的上一版备份。\n\n恢复后会关闭自动更新以保留旧版，个人设置（WTF）不受影响。"); }
         finally { dialogOpen = false; }
         if (!yes) return;
         await RunAsync(async () =>
@@ -420,16 +510,66 @@ public sealed partial class MainWindow : Window
             changingControls = true; automatic.IsChecked = false; changingControls = false;
             pending.Clear();
             var reporter = new Progress<string>(message => SetStatus(message));
-            await Task.Run(() => service.RestoreAsync(card.Addon, settings.GameDirectory, reporter, Token), Token);
-            card.Update(await Task.Run(() => service.CheckAsync(card.Addon, settings.GameDirectory, Token), Token));
-            SetStatus($"{card.Addon.DisplayName} 已恢复。自动更新已关闭，可在需要时重新开启。");
+            await Task.Run(() => service.RestoreAsync(row.Addon, settings.GameDirectory, reporter, Token), Token);
+            row.Update(await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, Token), Token));
+            SetStatus($"{row.Addon.DisplayName} 已恢复，自动更新已关闭。");
         });
+    }
+
+    private async Task ShowNotesAsync(AddonDefinition addon, ReleaseManifest release)
+    {
+        dialogOpen = true;
+        try
+        {
+            var body = $"适配：{release.Compatibility.Product} · {release.Compatibility.Client}\n\n" +
+                       "本版变化\n" + string.Join("\n", release.Changes.Select(x => "• " + x)) +
+                       "\n\n验证范围\n" + string.Join("\n", release.Validation.Select(x => "• " + x));
+            var notesBox = new TextBox
+            {
+                IsReadOnly = true,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                Height = 260,
+                Background = Well,
+                BorderBrush = Line,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12),
+                FontSize = 12,
+                Foreground = Ink,
+                Text = body
+            };
+            ScrollViewer.SetVerticalScrollBarVisibility(notesBox, ScrollBarVisibility.Auto);
+            var dialog = new Window
+            {
+                Title = $"{addon.DisplayName} v{release.Version}",
+                Width = 520,
+                SizeToContent = SizeToContent.Height,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Bg
+            };
+            var close = MakeButton("关闭", () => { dialog.Close(); return Task.CompletedTask; }, primary: true);
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            dialog.Content = new StackPanel
+            {
+                Margin = new Thickness(24), Spacing = 14,
+                Children =
+                {
+                    Text($"{addon.DisplayName}  v{release.Version} · {(release.Channel == "trial" ? "试用版" : "正式版")}", 18, true),
+                    notesBox,
+                    close
+                }
+            };
+            await dialog.ShowDialog(this);
+        }
+        finally { dialogOpen = false; }
     }
 
     private void ApplyEnabledState()
     {
         foreach (var control in mutationControls) control.IsEnabled = !busy && !exitRequested;
-        foreach (var card in cards.Values) card.ApplyEnabledState(!busy && !exitRequested);
+        foreach (var row in rows.Values) row.ApplyEnabledState(!busy && !exitRequested);
     }
 
     private bool TrySave()
@@ -446,10 +586,10 @@ public sealed partial class MainWindow : Window
 
     private static string FriendlyError(Exception ex) => ex switch
     {
-        UnauthorizedAccessException => "无法写入该目录。请检查文件夹权限，或将游戏放在当前账户可写入的位置。",
-        HttpRequestException => "暂时无法连接官网，请检查网络后重试。现有插件保持不变。",
+        UnauthorizedAccessException => "无法写入该目录，请检查文件夹权限。",
+        HttpRequestException => "暂时无法连接官网，请检查网络后重试。",
         TaskCanceledException => "请求超时，请稍后重试。",
-        IOException => "文件操作未完成，请退出游戏并检查磁盘空间、目录权限后重试。\n" + ex.Message,
+        IOException => "文件操作未完成，请退出游戏并检查权限后重试。\n" + ex.Message,
         _ => ex.Message
     };
 
@@ -463,20 +603,26 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new Window
         {
-            Title = title, Width = 490, SizeToContent = SizeToContent.Height, CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Cream
+            Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg
         };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(MakeButton("取消", () => { dialog.Close(false); return Task.CompletedTask; }));
-        buttons.Children.Add(MakeButton("确认恢复", () => { dialog.Close(true); return Task.CompletedTask; }, true));
-        dialog.Content = new StackPanel { Margin = new Thickness(28), Spacing = 22, Children = { Text(title, 23, true), Text(message), buttons } };
+        buttons.Children.Add(MakeButton("确认恢复", () => { dialog.Close(true); return Task.CompletedTask; }, primary: true));
+        dialog.Content = new StackPanel { Margin = new Thickness(24), Spacing = 18, Children = { Text(title, 20, true), Text(message), buttons } };
         return await dialog.ShowDialog<bool>(this);
     }
 
     private async Task NoticeAsync(string title, string message)
     {
-        var dialog = new Window { Title = title, Width = 490, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Cream };
-        dialog.Content = new StackPanel { Margin = new Thickness(28), Spacing = 22, Children = { Text(title, 23, true), Text(message), MakeButton("知道了", () => { dialog.Close(); return Task.CompletedTask; }, true) } };
+        var dialog = new Window
+        {
+            Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Bg
+        };
+        var ok = MakeButton("知道了", () => { dialog.Close(); return Task.CompletedTask; }, primary: true);
+        ok.HorizontalAlignment = HorizontalAlignment.Right;
+        dialog.Content = new StackPanel { Margin = new Thickness(24), Spacing = 18, Children = { Text(title, 20, true), Text(message), ok } };
         await dialog.ShowDialog(this);
     }
 
@@ -504,29 +650,32 @@ public sealed partial class MainWindow : Window
         timer.Stop();
         operationCancellation?.Cancel();
         ApplyEnabledState();
-        SetStatus("正在完成当前文件操作并安全退出，请稍候…");
+        SetStatus("正在完成当前文件操作并安全退出…");
     }
 
-    private sealed class AddonCard
+    private sealed class AddonRow
     {
         private readonly MainWindow owner;
         private readonly CheckBox managed;
-        private readonly TextBlock installed, latest, notice, compatibility;
-        private readonly TextBox notes;
-        private readonly Button install, restore;
+        private readonly TextBlock versionText, notice;
+        private readonly Button details, restore, install;
         private AddonStatus? status;
         public AddonDefinition Addon { get; }
         public Border Surface { get; }
 
-        public AddonCard(AddonDefinition addon, MainWindow owner)
+        public AddonRow(AddonDefinition addon, MainWindow owner)
         {
             Addon = addon;
             this.owner = owner;
-            var content = new StackPanel { Spacing = 13 };
-            content.Children.Add(Text(addon.Id switch { "MyForeverChat" => "01  /  CHAT", "MyForeverProfessions" => "02  /  PROFESSIONS", "MyForeverNavigator" => "03  /  NAVIGATOR", "MyForeverTargets" => "04  /  TARGETS", _ => addon.Id }, 11, true, Muted));
-            content.Children.Add(Text(addon.DisplayName, 23, true));
-            content.Children.Add(new TextBlock { Text = addon.Description, TextWrapping = TextWrapping.Wrap, Foreground = Muted, MinHeight = 42, FontSize = 13 });
-            managed = new CheckBox { Content = "由管理器维护此插件", IsChecked = owner.settings.ManagedAddons.Contains(addon.Id) };
+
+            managed = new CheckBox
+            {
+                Content = addon.DisplayName,
+                IsChecked = owner.settings.ManagedAddons.Contains(addon.Id),
+                FontSize = 15,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             managed.IsCheckedChanged += async (_, _) =>
             {
                 if (owner.busy || owner.changingControls) return;
@@ -538,46 +687,103 @@ public sealed partial class MainWindow : Window
                     owner.settings.ManagedAddons = previous; owner.changingControls = true;
                     managed.IsChecked = previous.Contains(addon.Id); owner.changingControls = false;
                 }
+                RefreshIdleNotice();
                 ApplyEnabledState(true);
                 if (managed.IsChecked == true && owner.settings.AutoUpdate) await owner.RunAsync(() => owner.CheckAndUpdateAsync(true));
             };
-            content.Children.Add(managed);
-            installed = Text("本地版本    等待检查", 14, true);
-            latest = Text("官网版本    等待检查", 14, false, Muted);
-            compatibility = Text("适配：国服魔兽世界 · 无限", 12, false, Muted);
-            content.Children.Add(installed); content.Children.Add(latest); content.Children.Add(compatibility);
-            notes = new TextBox
+
+            versionText = new TextBlock
             {
-                IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-                Height = 145, Background = Well, BorderThickness = new Thickness(0),
-                Padding = new Thickness(12), FontSize = 12, Foreground = Muted,
-                Text = "检查更新后，在这里查看作者的更新说明与验证范围。"
+                Text = "等待检查",
+                FontSize = 12,
+                Foreground = Muted,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            ScrollViewer.SetVerticalScrollBarVisibility(notes, ScrollBarVisibility.Auto);
-            content.Children.Add(notes);
-            notice = Text("尚未检查", 12, false, Muted); notice.MinHeight = 36;
-            content.Children.Add(notice);
-            install = MakeButton("安装 / 更新", () => owner.InstallRequestedAsync(this), true);
-            restore = MakeButton("恢复上一版", () => owner.RestoreRequestedAsync(this));
-            var actions = new WrapPanel { Orientation = Orientation.Horizontal };
-            install.Margin = new Thickness(0, 0, 9, 6); restore.Margin = new Thickness(0, 0, 0, 6);
-            actions.Children.Add(install); actions.Children.Add(restore); content.Children.Add(actions);
-            Surface = MainWindow.Surface(content, new Thickness(23));
+
+            notice = new TextBlock
+            {
+                Text = managed.IsChecked == true ? addon.Description : "未勾选，不自动维护",
+                FontSize = 12,
+                Foreground = Muted,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+
+            var titleLine = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                Children = { managed, versionText }
+            };
+            var left = new StackPanel
+            {
+                Spacing = 4,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { titleLine, notice }
+            };
+
+            details = MakeButton("说明", () => status?.Latest is { } rel ? owner.ShowNotesAsync(Addon, rel) : Task.CompletedTask, compact: true);
+            details.IsVisible = false;
+            restore = MakeButton("恢复", () => owner.RestoreRequestedAsync(this), compact: true);
+            restore.IsVisible = false;
+            install = MakeButton("下载", () => owner.InstallRequestedAsync(this), compact: true);
+
+            var right = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { details, restore, install }
+            };
+
+            var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+            layout.Children.Add(left);
+            Grid.SetColumn(right, 1);
+            layout.Children.Add(right);
+            Surface = MainWindow.Surface(layout, new Thickness(16, 12));
         }
 
         public void Update(AddonStatus value)
         {
             status = value;
-            installed.Text = "本地版本    " + (value.InstalledVersion is null ? "未安装" : "v" + value.InstalledVersion);
-            if (value.Latest is not null)
+            details.IsVisible = value.Latest is not null;
+            if (value.Error is not null)
             {
-                latest.Text = $"官网版本    v{value.Latest.Version} · {(value.Latest.Channel == "trial" ? "试用版" : "正式版")}";
-                compatibility.Text = $"适配：{value.Latest.Compatibility.Product} · {value.Latest.Compatibility.Client}";
-                notes.Text = "本版变化\n" + string.Join("\n", value.Latest.Changes.Select(x => "• " + x)) + "\n\n验证范围\n" + string.Join("\n", value.Latest.Validation.Select(x => "• " + x));
+                versionText.Text = value.InstalledVersion is null ? "未安装" : $"v{value.InstalledVersion}";
+                versionText.Foreground = Warning;
+                versionText.FontWeight = FontWeight.Normal;
+                SetNotice(value.Error, error: true);
             }
-            else latest.Text = "官网版本    暂时无法获取";
-            install.Content = value.InstalledVersion is null ? "安装插件" : value.CanInstall ? "更新插件" : "无需更新";
-            SetNotice(value.Error ?? (value.CanInstall ? value.InstalledVersion is null ? "可安装" : "发现新版本" : "当前无需更新"), value.Error is not null);
+            else if (value.Latest is not null)
+            {
+                if (value.InstalledVersion is null)
+                {
+                    versionText.Text = $"未安装 · 最新 v{value.Latest.Version}";
+                    versionText.Foreground = Accent;
+                    versionText.FontWeight = FontWeight.SemiBold;
+                }
+                else if (value.CanInstall)
+                {
+                    versionText.Text = $"v{value.InstalledVersion} → v{value.Latest.Version}";
+                    versionText.Foreground = Accent;
+                    versionText.FontWeight = FontWeight.SemiBold;
+                }
+                else
+                {
+                    versionText.Text = $"v{value.InstalledVersion} · 最新";
+                    versionText.Foreground = Success;
+                    versionText.FontWeight = FontWeight.Normal;
+                }
+                RefreshIdleNotice();
+            }
+            else
+            {
+                versionText.Text = value.InstalledVersion is null ? "未安装" : $"v{value.InstalledVersion}";
+                versionText.Foreground = Muted;
+                versionText.FontWeight = FontWeight.Normal;
+                SetNotice("暂时无法获取最新版本", error: true);
+            }
+
+            install.Content = value.InstalledVersion is null ? "下载" : value.CanInstall ? "更新" : "最新";
             ApplyEnabledState(!owner.busy);
         }
 
@@ -587,12 +793,29 @@ public sealed partial class MainWindow : Window
             notice.Foreground = error ? Warning : Muted;
         }
 
+        private void RefreshIdleNotice()
+        {
+            if (status?.Error is not null) return;
+            if (managed.IsChecked != true) SetNotice("未勾选，不自动维护");
+            else if (status?.CanInstall == true) SetNotice(status.InstalledVersion is null ? Addon.Description : "发现新版本，可点击更新");
+            else SetNotice(Addon.Description);
+        }
+
         public void ApplyEnabledState(bool enabled)
         {
+            var isManaged = managed.IsChecked == true;
+            var canInstall = enabled && isManaged && status?.CanInstall == true;
             managed.IsEnabled = enabled;
-            install.IsEnabled = enabled && managed.IsChecked == true && status?.CanInstall == true;
-            try { restore.IsEnabled = enabled && managed.IsChecked == true && owner.service.HasBackup(Addon, owner.settings.GameDirectory); }
-            catch { restore.IsEnabled = false; }
+            details.IsEnabled = enabled && status?.Latest is not null;
+            install.IsEnabled = canInstall;
+            install.Background = canInstall ? Accent : Raised;
+            install.Foreground = canInstall ? OnAccent : Ink;
+            install.BorderBrush = canInstall ? Accent : Line;
+            var hasBackup = false;
+            try { hasBackup = owner.service.HasBackup(Addon, owner.settings.GameDirectory); }
+            catch { hasBackup = false; }
+            restore.IsVisible = hasBackup;
+            restore.IsEnabled = enabled && isManaged && hasBackup;
         }
     }
 }

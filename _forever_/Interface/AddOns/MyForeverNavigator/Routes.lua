@@ -217,10 +217,35 @@ function NS.BuildRoute(input, context, options)
                 if step.mode == "flight" and not step.confirmed then plan.hasUnconfirmedFlights = true end
             end
         end
+        if plan.steps[#plan.steps] then plan.steps[#plan.steps].mustVisit = true end
         origin, plan.destinationID = goal, id
     end
     plan.note = incomplete and "部分区域之间还没有收录交通衔接。抵达目标区域后可继续跟随箭头。" or ""
     return plan
+end
+
+local function isPureTransitStep(route, index)
+    local step = route and route.steps and route.steps[index]
+    if not step or index >= #route.steps or step.mustVisit or step.questGoal then return false end
+    if step.id == route.destinationID then return false end
+    if step.id:match("^route%-stop:") then return true end
+    if step.mode == "flight" or step.mode == "gate" or step.mode == "ship"
+        or step.mode == "zeppelin" or step.mode == "tram" then
+        return true
+    end
+    local nextLeg = route.steps[index + 1]
+    if nextLeg and (nextLeg.mode == "flight" or nextLeg.mode == "gate" or nextLeg.mode == "ship"
+        or nextLeg.mode == "zeppelin" or nextLeg.mode == "tram") and flightPoints[step.id] then
+        return true
+    end
+    return false
+end
+
+local function isArrivalPortalStep(route, index)
+    local step = route and route.steps and route.steps[index]
+    if not isPureTransitStep(route, index) then return false end
+    return step.mode == "gate" or step.mode == "ship" or step.mode == "zeppelin"
+        or step.mode == "tram" or step.mode == "flight"
 end
 
 function NS.NormalizeRoute(saved, activeID)
@@ -235,7 +260,8 @@ function NS.NormalizeRoute(saved, activeID)
         local label = NS.CleanText(step.label, 240)
         if label == "" then return end
         local confirmed = step.mode == "flight" and step.confirmed == true or nil
-        plan.steps[i] = {id=step.id,mode=step.mode,label=label,confirmed=confirmed}
+        plan.steps[i] = {id=step.id,mode=step.mode,label=label,confirmed=confirmed,
+            mustVisit=(step.mustVisit == true or i == #saved.steps) or nil}
         if validID(step.questGoal) and step.questGoal:match("^askq:%d+:") then
             plan.steps[i].questGoal=step.questGoal
             plan.steps[i].questPreviouslyDone=step.questPreviouslyDone==true or nil
@@ -276,14 +302,15 @@ function NS.StartRoute(plan)
     route.complete = nil
     return NS.Start(route.steps[1].id, route)
 end
-local function nextStep(route, automatic)
-    if route.index >= #route.steps then return false, "当前已是终点。" end
-    local nextIndex = route.index + 1
+local function jumpToStep(route, nextIndex, automatic)
+    if nextIndex > #route.steps or nextIndex <= route.index then return false, "当前已是终点。" end
     if NS.ClientQuestGate then
-        local done,why=NS.ClientQuestGate(route.steps[route.index].id,route.steps[route.index])
-        if done == false then return false,why end
-        local ok,reason=NS.ClientCanEnterStep(route.steps[nextIndex])
-        if not ok then return false,reason end
+        for idx = route.index, nextIndex - 1 do
+            local done, why = NS.ClientQuestGate(route.steps[idx].id, route.steps[idx])
+            if done == false then return false, why end
+        end
+        local ok, reason = NS.ClientCanEnterStep(route.steps[nextIndex])
+        if not ok then return false, reason end
     end
     local id = route.steps[nextIndex].id
     -- Stage the new index. A late Questie catalogue or hidden next point must
@@ -292,10 +319,14 @@ local function nextStep(route, automatic)
         noUnconfirmedFlights=route.noUnconfirmedFlights, hasUnconfirmedFlights=route.hasUnconfirmedFlights}
     local ok, reason = NS.Start(id, proposed, automatic)
     local step = proposed.steps[nextIndex]
-    if ok and costs[step.mode] and step.mode ~= "gate" then
+    if ok and (nextIndex > route.index + 1 or (costs[step.mode] and step.mode ~= "gate")) then
         NS.Print(string.format("第 %d/%d 步 · %s", nextIndex, #proposed.steps, step.label))
     end
     return ok, reason
+end
+local function nextStep(route, automatic)
+    if route.index >= #route.steps then return false, "当前已是终点。" end
+    return jumpToStep(route, route.index + 1, automatic)
 end
 function NS.NextRouteStep()
     local route = NS.GetActiveRoute()
@@ -303,11 +334,49 @@ function NS.NextRouteStep()
     return nextStep(route, false)
 end
 local retryAt = 0
+local function findZoneCatchupIndex(route, playerMapID)
+    if not NS.Number(playerMapID) or playerMapID <= 0 or NS.Call(IsInInstance) == true then return nil end
+    local curPoint = NS.GetPoint(route.steps[route.index].id)
+    -- Case 1: Already on the map of an arrival gate/dock/tram/flight stop and the following step is also on this map.
+    if curPoint and curPoint.mapID == playerMapID then
+        if isArrivalPortalStep(route, route.index) then
+            local target = route.index
+            while target < #route.steps and isArrivalPortalStep(route, target) do
+                local after = NS.GetPoint(route.steps[target + 1].id)
+                if after and after.mapID == playerMapID then target = target + 1 else break end
+            end
+            if target > route.index then return target end
+        end
+        return nil
+    end
+    -- Case 2: Player crossed into a downstream map without hitting the old map's transit stop within 30 yards.
+    -- Advance only over pure transit steps; never skip an explicit user destination or quest objective.
+    if not isPureTransitStep(route, route.index) then return nil end
+    for j = route.index + 1, #route.steps do
+        local pt = NS.GetPoint(route.steps[j].id)
+        if pt and pt.mapID == playerMapID then
+            while j < #route.steps and isArrivalPortalStep(route, j) do
+                local after = NS.GetPoint(route.steps[j + 1].id)
+                if after and after.mapID == playerMapID then j = j + 1 else break end
+            end
+            return j
+        end
+        if not isPureTransitStep(route, j) then break end
+    end
+    return nil
+end
 function NS.UpdateRouteProgress()
     local route = NS.GetActiveRoute()
     if not route or route.complete or NS.Call(UnitOnTaxi, "player") then return end
     local now = NS.Call(GetTime) or 0
     if now > 0 and now < retryAt then return end
+    local playerMapID = NS.Call(C_Map and C_Map.GetBestMapForUnit, "player")
+    local catchupIndex = findZoneCatchupIndex(route, playerMapID)
+    if catchupIndex then
+        local ok = jumpToStep(route, catchupIndex, true)
+        retryAt = not ok and now + 2 or 0
+        return ok
+    end
     local complete
     if NS.ClientQuestGate then complete=NS.ClientQuestGate(route.steps[route.index].id,route.steps[route.index]) end
     if complete == false then return end
@@ -315,14 +384,24 @@ function NS.UpdateRouteProgress()
         local nav = NS.GetNavigation()
         if not nav.point or nav.mode ~= "arrived" then return end
         -- City gates can overlap in world space across two UI maps.
-        if NS.Call(C_Map and C_Map.GetBestMapForUnit, "player") ~= nav.point.mapID then return end
+        if playerMapID ~= nav.point.mapID then return end
     end
     if route.index == #route.steps then
         route.complete = true
         NS.Call(NS.RefreshUI)
         return true
     end
-    local ok = nextStep(route, true)
+    local targetIndex = route.index + 1
+    while targetIndex < #route.steps and isArrivalPortalStep(route, targetIndex) do
+        local pt = NS.GetPoint(route.steps[targetIndex].id)
+        local after = NS.GetPoint(route.steps[targetIndex + 1].id)
+        if pt and after and pt.mapID == playerMapID and after.mapID == playerMapID then
+            targetIndex = targetIndex + 1
+        else
+            break
+        end
+    end
+    local ok = jumpToStep(route, targetIndex, true)
     retryAt = not ok and now + 2 or 0
     return ok
 end

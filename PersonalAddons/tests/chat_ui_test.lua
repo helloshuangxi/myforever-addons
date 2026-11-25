@@ -151,6 +151,48 @@ StaticPopup_Show=function(which,text1,_,data) shownPopup={which=which,text=text1
 local timers={}
 C_Timer={After=function(delay,fn) timers[#timers+1]={delay=delay,fn=fn} end}
 local function expire() local copy=timers; timers={}; for _,timer in ipairs(copy) do timer.fn() end end
+local function nextFrame()
+    local pending,ready={},{}
+    for _,timer in ipairs(timers) do
+        if timer.delay==0 then ready[#ready+1]=timer.fn else pending[#pending+1]=timer end
+    end
+    timers=pending
+    for _,fn in ipairs(ready) do fn() end
+end
+hooksecurefunc=function(target,name,fn)
+    if type(target)=="string" then
+        local orig=_G[target]
+        _G[target]=function(...) local r=orig(...); fn(...); return r end
+    else
+        local orig=target[name]
+        target[name]=function(...) local r=orig(...); fn(...); return r end
+    end
+end
+local nativeChatBox={
+    focused=false, shown=false, chatType="SAY", tellTarget=nil, text="",
+    SetFocus=function(self) self.focused=true end,
+    ClearFocus=function(self) self.focused=false end,
+    GetChatType=function(self) return self.chatType end,
+    SetChatType=function(self,v) self.chatType=v end,
+    GetTellTarget=function(self) return self.tellTarget end,
+    SetTellTarget=function(self,v) self.tellTarget=v end,
+}
+local activeNativeChat
+ChatFrameUtil={
+    GetActiveWindow=function() return activeNativeChat end,
+    ActivateChat=function(box) activeNativeChat=box; box.shown=true; box:SetFocus() end,
+    DeactivateChat=function(box) if activeNativeChat==box then activeNativeChat=nil end; box.shown=false; box:ClearFocus() end,
+    InsertLink=function() return false end,
+    OpenChat=function(text,chatFrame,cursor)
+        ChatFrameUtil.ActivateChat(nativeChatBox)
+        nativeChatBox.text=text or ""
+        return nativeChatBox
+    end,
+    ReplyTell=function(chatFrame)
+        nativeChatBox:SetChatType("WHISPER"); nativeChatBox:SetTellTarget("原生密语-家族")
+        ChatFrameUtil.OpenChat("",chatFrame)
+    end,
+}
 date=os.date
 GetServerTime=function() return 100000 end
 time=function() return 100000 end
@@ -690,8 +732,9 @@ chat("CHAT_MSG_WHISPER","悬停的泡泡","快捷甲-家族",5003)
 chat("CHAT_MSG_WHISPER","更晚的泡泡","快捷乙-家族",5004)
 ui.toasts[1].IsMouseOver=function() return true end
 NS.QuickReply()
-check(shortcutComposer.conversationId=="whisper:快捷甲-家族","hovered older bubble has priority over newest visible bubble")
+check(shortcutComposer.conversationId=="whisper:快捷乙-家族","newest popup wins even when an older bubble is hovered")
 ui.toasts[1].IsMouseOver=nil
+NS.MinimizeUI(); NS.ClearNotifications()
 NS.MinimizeUI(); NS.ClearNotifications(); NS.QuickReply()
 check(shortcutComposer.conversationId=="whisper:快捷乙-家族" and shortcutComposer.editor:GetText()=="不要剪切这段草稿",
     "no-bubble fallback restores recent private conversation's own draft")
@@ -700,6 +743,11 @@ check(shortcutComposer:IsShown() and NS.db.conversations[shortcutComposer.conver
 NS.QuickReply()
 check(not panel:IsShown() and not shortcutComposer:IsShown(),"shown compact window minimizes even if bubbles remain")
 check(#sent==sentBeforeShortcut,"all shortcut paths open or minimize without sending any chat")
+NS.MinimizeUI(); NS.ClearNotifications()
+for i=1,6 do chat("CHAT_MSG_WHISPER","队列"..i,"队列"..i.."-家族",5100+i) end
+NS.QuickReply()
+check(shortcutComposer.conversationId=="whisper:队列6-家族","newest popup is replied to even when queued offscreen")
+NS.MinimizeUI()
 -- Priority conversations remain discoverable independently of collapsed lists.
 NS.ClearNotifications(); NS.ResetAppearance()
 if not panel:IsShown() then NS.ToggleUI() end
@@ -1662,7 +1710,14 @@ do
     check(q.preview:GetText():find("甲更新了预览",1,true) and q.editor:HasFocus() and a.unread==0
         and not ui.toasts[1]:IsShown(),"fresh incoming from the open compact recipient updates preview without an extra bubble or unread")
     q.editor:SetText("甲的草稿"); q.editor.scripts.OnEnterPressed(q.editor)
-    check(#sent==before and a.draft=="甲的草稿" and not panel:IsShown(),"offline Enter keeps quick draft without a native attempt")
+    check(#sent==before and a.draft=="甲的草稿" and not q.editor:HasFocus() and not panel:IsShown(),
+        "offline Enter keeps quick draft without a native attempt and drops input focus")
+    ChatFrameUtil.OpenChat("")
+    check(not q.editor:HasFocus() and activeNativeChat==nil and not nativeChatBox.focused,
+        "same-frame OPENCHAT bounce after Enter does not refocus quick reply or leave stock chat open")
+    nextFrame(); ChatFrameUtil.OpenChat("")
+    check(q.editor:HasFocus() and q.editor:GetText()=="甲的草稿" and activeNativeChat==nil and not nativeChatBox.focused,
+        "next Enter while quick reply is open and unfocused restores focus without wiping the draft")
     NS.Select(b.id); ui.render()
     local hiddenBody=panel.editor:GetText()
     chat("CHAT_MSG_WHISPER","乙也来信",b.target,15002)
@@ -1723,8 +1778,24 @@ do
     check(q.editor:GetText()=="我后来改写了" and a.draft=="我后来改写了" and q.send:IsEnabled(),
         "genuine late compact echo clears failure without consuming newly typed text")
     q.send.scripts.OnClick(q.send); chat("CHAT_MSG_WHISPER_INFORM","我后来改写了",a.target,15005)
-    check(#sent==before+3 and q.editor:GetText()=="" and a.draft=="" and not panel:IsShown(),
-        "matching echo clears only the original quick draft and leaves history closed")
+    check(#sent==before+3 and q.editor:GetText()=="" and a.draft=="" and not q.editor:HasFocus() and not panel:IsShown(),
+        "matching echo clears only the original quick draft, keeps editor unfocused and leaves history closed")
+    presence="online"; NS.RefreshUI()
+    nextFrame(); ChatFrameUtil.OpenChat("")
+    check(q.editor:HasFocus() and activeNativeChat==nil and q.status:GetText()=="Enter 发送 · Esc 收起",
+        "pressing Enter again after sending refocuses quick reply and restores send hint")
+    q.editor.scripts.OnEnterPressed(q.editor); nextFrame()
+    check(not q.editor:HasFocus() and #sent==before+3 and q.status:GetText()=="Enter 输入 · Esc 收起",
+        "pressing Enter on empty quick reply releases focus without sending and shows Enter-to-input hint")
+    ChatFrameUtil.OpenChat("/")
+    check(not q.editor:HasFocus() and activeNativeChat==nativeChatBox and nativeChatBox.focused and nativeChatBox.text=="/",
+        "slash key still opens native chat while quick reply remains unfocused")
+    ChatFrameUtil.DeactivateChat(nativeChatBox)
+    NS.CloseQuickReply(); ChatFrameUtil.OpenChat("")
+    check(not q:IsShown() and activeNativeChat==nativeChatBox and nativeChatBox.focused,
+        "once quick reply is closed, Enter opens native chat normally")
+    ChatFrameUtil.DeactivateChat(nativeChatBox)
+    presence="unknown"; NS.OpenQuickReply(a.id)
     local normalHeight=q:GetHeight()
     NS.UpdateAppearance({fontSize=22})
     check(q:IsShown() and q:GetWidth()>=300 and q:GetWidth()<=400 and q:GetHeight()>normalHeight and q:GetHeight()<=180

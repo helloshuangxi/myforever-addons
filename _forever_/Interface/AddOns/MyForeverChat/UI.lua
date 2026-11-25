@@ -1420,8 +1420,11 @@ refreshQuickReply=function()
     local retry=failed~=nil or state=="offline" or state=="unavailable"
     quickReply.retry:SetShown(retry); quickReply.retry:SetEnabled(not pendingById[conv.id])
     quickReply.retry.label:SetText(failed and failed.failureKind=="timeout" and "允许重试" or "重新检查")
+    local focused=quickReply.editor:HasFocus()
+    shade(quickReply.surface,focused and C.hover or C.surface)
+    local defaultHint=focused and "Enter 发送 · Esc 收起" or "Enter 输入 · Esc 收起"
     quickReply.status:SetWidth(retry and 190 or 282)
-    quickReply.status:SetText((state=="unknown" and quickReply.feedback) or note or quickReply.feedback or "Enter 发送 · Esc 收起")
+    quickReply.status:SetText((state=="unknown" and quickReply.feedback) or note or quickReply.feedback or defaultHint)
     quickReply.status:SetTextColor(unpack((state=="offline" or state=="unavailable" or failed) and {1,0.68,0.48,1}
         or quickReply.feedbackGood and not note and C.accentText or C.muted))
     if conv.unread~=0 then NS.MarkRead(conv.id) end
@@ -1462,6 +1465,14 @@ local function buildQuickReply()
     f.editorScroll:EnableMouseWheel(true); f.editorScroll:SetScript("OnMouseWheel",wheel)
     f.editor=field(f.editorScroll,328,38); f.editor:SetMultiLine(true); f.editor:SetMaxBytes(NS.CHAT_DRAFT_BYTES)
     f.editor.chatFont=true; f.editor.focusSurface=f.surface; f.editor:SetCountInvisibleLetters(true); f.editorScroll:SetScrollChild(f.editor)
+    f.editor:SetScript("OnEditFocusGained",function(self)
+        if self.focusSurface then shade(self.focusSurface,C.hover) end
+        refreshQuickReply()
+    end)
+    f.editor:SetScript("OnEditFocusLost",function(self)
+        if self.focusSurface then shade(self.focusSurface,C.surface) end
+        refreshQuickReply()
+    end)
     f.editor:SetScript("OnTextChanged",function(self)
         if quickBinding then return end
         local conv=NS.db.conversations[f.conversationId]
@@ -1471,16 +1482,27 @@ local function buildQuickReply()
         end
         refreshQuickReply()
     end)
+    local function releaseQuickFocus()
+        f.editor:ClearFocus()
+        refreshQuickReply()
+    end
     local function sendQuick()
-        if not f:IsShown() or f.editor:GetText()=="" then return end
-        if NS.db.conversations[f.conversationId]~=f.conversation then refreshQuickReply(); return end
+        if not f:IsShown() then return end
+        if f.editor:GetText()=="" then releaseQuickFocus(); return end
+        if NS.db.conversations[f.conversationId]~=f.conversation then releaseQuickFocus(); return end
         sendFrom(f.conversationId,f.editor,false)
+        releaseQuickFocus()
+    end
+    local function enterQuick()
+        if not f:IsShown() then return end
+        if NS.SuppressQuickReplyEnter then NS.SuppressQuickReplyEnter() end
+        sendQuick()
     end
     f.sendMessage=sendQuick
-    f.editor:SetScript("OnEnterPressed",sendQuick)
+    f.editor:SetScript("OnEnterPressed",enterQuick)
     f.editor:SetScript("OnEscapePressed",function() f:Hide() end)
     f.editor:SetScript("OnCursorChanged",function(_,x,y,w,h) followCursor(f.editorScroll,x,y,w,h) end)
-    local function focusQuick(_,mouseButton) if mouseButton=="LeftButton" then f.editor:SetFocus() end end
+    local function focusQuick(_,mouseButton) if mouseButton=="LeftButton" then NS.FocusQuickReply() end end
     f.surface:EnableMouse(true); f.surface:SetScript("OnMouseDown",focusQuick)
     f.editorScroll:EnableMouse(true); f.editorScroll:SetScript("OnMouseDown",focusQuick)
     f.send=button(f,"发送",52,24,sendQuick,C.green); f.send:SetPoint("BOTTOMRIGHT",-8,6)
@@ -1503,6 +1525,23 @@ local function buildQuickReply()
     f:Hide()
     UISpecialFrames[#UISpecialFrames+1]="MyForeverChatQuickReply"
 end
+function NS.IsQuickReplyOpen()
+    return quickReply~=nil and quickReply:IsShown()
+        and NS.db~=nil and NS.db.conversations[quickReply.conversationId]==quickReply.conversation
+end
+function NS.FocusQuickReply()
+    if not NS.IsQuickReplyOpen() then return false end
+    if quickReply.feedbackGood then quickReply.feedback,quickReply.feedbackGood=nil,nil end
+    quickReply.editor:SetFocus()
+    refreshQuickReply()
+    return true
+end
+function NS.BlurQuickReply()
+    if not quickReply then return false end
+    quickReply.editor:ClearFocus()
+    refreshQuickReply()
+    return true
+end
 function NS.CloseQuickReply()
     if quickReply then quickReply:Hide() end
 end
@@ -1519,7 +1558,7 @@ function NS.OpenQuickReply(id)
     quickBinding=true; quickReply.editor:SetText(conv.draft or ""); quickBinding=false
     quickReply.editorScroll:SetVerticalScroll(0)
     quickReply.followLauncher=true
-    quickReply:Show(); refreshQuickReply(); quickReply.editor:SetFocus()
+    quickReply:Show(); quickReply.editor:SetFocus(); refreshQuickReply()
     return true
 end
 local function showToastTooltip(widget)
@@ -1710,15 +1749,9 @@ function NS.QuickReply()
     if panel:IsShown() then NS.MinimizeUI(); return end
     if quickReply and quickReply:IsShown() then quickReply:Hide(); return end
     if notifications then notifications:Refresh() end
-    local target,newestOrder=nil,-1
-    -- Priority changes screen order; arrival order still determines quick reply.
-    for _,toast in ipairs(toastFrames) do
-        if toast:IsShown() and toast.item and NS.db.conversations[toast.item.conversationId] then
-            if toast.IsMouseOver and toast:IsMouseOver() then target=toast.item.conversationId; break end
-            local order=toast.item.order or 0
-            if order>newestOrder then target,newestOrder=toast.item.conversationId,order end
-        end
-    end
+    -- Always the most recently arrived popup (queued, offscreen or expired
+    -- included); mouse position and priority ordering do not matter.
+    local target=notifications and notifications:NewestConversation(function(id) return NS.db.conversations[id]~=nil end)
     if target then
         NS.OpenQuickReply(target)
     else

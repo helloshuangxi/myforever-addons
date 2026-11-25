@@ -2,18 +2,20 @@
 ## Title: 我的无限 · |cffe8be75世界向导|r
 ## Notes: 向我的无限客户端询问任务或目的地，按游戏内地点分段导航。/mynav
 ## Author: Personal Addons
-## Version: 0.7.1
+## Version: 0.8.0
 ## OptionalDeps: Questie, QuestieDB
 ## SavedVariables: MyForeverStyleDB
-## SavedVariablesPerCharacter: MyForeverNavigatorDB, MyForeverNavigatorOutbox
+## SavedVariablesPerCharacter: MyForeverNavigatorDB
 
 MyForeverStyle.lua
 Core.lua
 Data.lua
+DungeonEntrances.lua
 Classification.lua
 Provider.lua
 QuestieCatalog.lua
 Navigation.lua
+ZoneMap.lua
 RoutePhrases.lua
 FuzzySearch.lua
 RouteData.lua
@@ -21,7 +23,8 @@ Routes.lua
 RoutePlanner.lua
 QuestData.lua
 QuestNavigation.lua
-ClientInbox.lua
+ItemSearch.lua
+ItemUI.lua
 GameBridge.lua
 UI.lua
 RouteUI.lua

@@ -40,6 +40,7 @@ local definitions = {
         {"auctioneer", "拍卖师"}, {"stable-master", "兽栏管理员"},
         {"repair", "修理"}, {"trainer", "其他训练师"}, {"other", "其他服务"},
     },
+    dungeons = {{"dungeon", "五人副本"}, {"raid", "团队副本"}},
     npcs = {{"quest-contact", "任务接洽"}, {"hostile", "怪物与敌对 NPC"}, {"other", "其他 NPC"}},
 }
 
@@ -72,6 +73,7 @@ local serviceGroups = {
         ["护甲锻造训练与任务"] = {"profession-advancement"},
     },
     services = {["飞行管理员"] = {"flight-master"}},
+    dungeons = {["五人副本"] = {"dungeon"}, ["团队副本"] = {"raid"}, ["副本入口"] = {"dungeon", "raid"}},
 }
 
 -- Exact tag tokens can declare a second purpose. Never infer a profession

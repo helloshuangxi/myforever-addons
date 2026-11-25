@@ -3,7 +3,8 @@ local _, NS = ...
 local call, number = NS.Call, NS.Number
 local YARDS_TO_METRES, ARRIVAL_YARDS = 0.9144, 30
 local pin, viewedID
-local nativeOwned, nativeTracked, nativeMutation
+local worldRouteLines, worldRouteOutlines, worldRouteDots = {}, {}, {}
+local nativeOwned, nativeTracked, nativeMutation, wasInInstance
 local nativeMode, nativeReason = "hud", "使用独立方向指引"
 local arrivalNotified
 
@@ -125,8 +126,57 @@ local function relinquishNative(reason)
     nativeOwned, nativeTracked = nil, false
     nativeMode, nativeReason = "external", reason
 end
+function NS.RestoreNativeOwnership()
+    if nativeOwned or not NS.DB or not NS.DB.activeID or call(IsInInstance) == true then return false end
+    local point = activePoint()
+    if not point or not NS.ValidPoint(point) then return false end
+    if point.nativeQuestTracking == true and number(point.questID) then
+        if call(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID) == point.questID
+            and call(C_SuperTrack and C_SuperTrack.IsSuperTrackingQuest) == true then
+            nativeOwned, nativeTracked = {kind="quest", questID=point.questID}, true
+            nativeMode, nativeReason = "active", "原生任务追踪已启用"
+            return true
+        end
+    elseif sameWaypoint(point, readWaypoint())
+        and call(C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint) == true then
+        nativeOwned, nativeTracked = {kind="waypoint", mapID=point.mapID, x=point.x, y=point.y}, true
+        nativeMode, nativeReason = "active", "原生航点追踪已启用"
+        return true
+    end
+    return false
+end
 function NS.GetNativeTrackingStatus()
+    local inInstance = call(IsInInstance) == true
     if nativeOwned then
+        if inInstance then
+            wasInInstance = true
+            if nativeOwned.kind == "quest" then
+                local questID = call(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID)
+                if number(questID) and questID > 0 and questID ~= nativeOwned.questID then
+                    relinquishNative("原生任务追踪已由玩家或其他插件更改；独立方向指引继续")
+                end
+            else
+                local currentPin = readWaypoint()
+                if currentPin and not sameWaypoint(nativeOwned, currentPin) then
+                    relinquishNative("原生航点已由玩家或其他插件更改；独立方向指引继续")
+                end
+            end
+            return nativeMode, nativeReason
+        end
+        if wasInInstance then
+            wasInInstance = false
+            if nativeTracked and not call(InCombatLockdown) then
+                if nativeOwned.kind == "waypoint" and sameWaypoint(nativeOwned, readWaypoint())
+                    and call(C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint) == false then
+                    local setter = C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint
+                    if type(setter) == "function" then
+                        nativeMutation = true
+                        pcall(setter, true)
+                        nativeMutation = false
+                    end
+                end
+            end
+        end
         if nativeOwned.kind == "quest" then
             local questID = call(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID)
             local tracking = call(C_SuperTrack and C_SuperTrack.IsSuperTrackingQuest)
@@ -145,6 +195,8 @@ function NS.GetNativeTrackingStatus()
                 nativeMode, nativeReason = "marker", "已设置原生航点，追踪状态暂不可确认"
             end
         end
+    else
+        wasInInstance = inInstance
     end
     return nativeMode, nativeReason
 end
@@ -332,23 +384,231 @@ local function projectedPoint(point, mapID)
     end
 end
 
+-- Project any valid point onto targetMapID's normalized (u, v) plane. Points in
+-- adjacent zones on the same continent may project outside [0, 1] so the mini-map
+-- can clip the route line cleanly to the zone border.
+function NS.ProjectPointToMap(point, targetMapID)
+    if not NS.ValidPoint(point) or not number(targetMapID) or targetMapID <= 0 or targetMapID % 1 ~= 0 then return nil end
+    if point.mapID == targetMapID then return point.x, point.y, "same-map" end
+    local px, py = projectedPoint(point, targetMapID)
+    if coord(px, py) then return px, py, "child-map" end
+    if call(IsInInstance) == true then return nil end
+    local sourceMap, targetMap = info(point.mapID), info(targetMapID)
+    if (type(sourceMap) == "table" and number(sourceMap.mapType) and sourceMap.mapType >= 4)
+        or (type(targetMap) == "table" and number(targetMap.mapType) and targetMap.mapType >= 4) then
+        return nil
+    end
+    local targetContinent = continent(targetMapID)
+    local pointContinent = continent(point.mapID)
+    if targetContinent and pointContinent and targetContinent ~= pointContinent then return nil end
+    local tw, tx, ty = worldPosition(point.mapID, point.x, point.y)
+    local bw, bx, by = worldPosition(targetMapID, 0.5, 0.5)
+    local ew, ex, ey = worldPosition(targetMapID, 0.6, 0.5)
+    local nw, nx, ny = worldPosition(targetMapID, 0.5, 0.4)
+    if tw and bw == tw and ew == tw and nw == tw then
+        local ux, uy = (ex - bx) * 10, (ey - by) * 10
+        local vx, vy = (bx - nx) * 10, (by - ny) * 10
+        local det = ux * vy - uy * vx
+        if number(det) and math.abs(det) > 1 then
+            local dx, dy = tx - bx, ty - by
+            local u = 0.5 + (dx * vy - dy * vx) / det
+            local v = 0.5 + (ux * dy - uy * dx) / det
+            if number(u) and number(v) then
+                return u, v, coord(u, v) and "projected-inside" or "same-continent"
+            end
+        end
+    end
+    if targetContinent and pointContinent and targetContinent == pointContinent then
+        local cx, cy = projectedPoint(point, targetContinent)
+        local x0, y0 = projectedPoint({mapID=targetMapID, x=0, y=0}, targetContinent)
+        local x1, y1 = projectedPoint({mapID=targetMapID, x=1, y=1}, targetContinent)
+        if cx and x0 and x1 and x1 > x0 and y1 > y0 then
+            local u, v = (cx - x0) / (x1 - x0), (cy - y0) / (y1 - y0)
+            if number(u) and number(v) then
+                return u, v, coord(u, v) and "projected-inside" or "same-continent"
+            end
+        end
+    end
+end
+
+local function hideWorldRouteVisuals()
+    for i = 1, #worldRouteOutlines do if worldRouteOutlines[i] then worldRouteOutlines[i]:Hide() end end
+    for i = 1, #worldRouteLines do if worldRouteLines[i] then worldRouteLines[i]:Hide() end end
+    for i = 1, #worldRouteDots do if worldRouteDots[i] then worldRouteDots[i]:Hide() end end
+end
+
+local function clipUnitBox(x0, y0, x1, y1)
+    local dx, dy = x1 - x0, y1 - y0
+    local t0, t1 = 0, 1
+    local p = {-dx, dx, -dy, dy}
+    local q = {x0, 1 - x0, y0, 1 - y0}
+    for i = 1, 4 do
+        if p[i] == 0 then
+            if q[i] < 0 then return nil end
+        else
+            local r = q[i] / p[i]
+            if p[i] < 0 then
+                if r > t1 then return nil end
+                if r > t0 then t0 = r end
+            else
+                if r < t0 then return nil end
+                if r < t1 then t1 = r end
+            end
+        end
+    end
+    return x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy
+end
+
+local function renderWorldMapRoute(canvas, mapID, width, height, inverseScale, route)
+    if not route or route.complete or type(canvas.CreateLine) ~= "function" then
+        hideWorldRouteVisuals()
+        return
+    end
+    local lineCount, dotCount = 0, 0
+    local prevU, prevV, prevInside, prevConnect = nil, nil, false, false
+    local pMap, px, py = NS.GetPlayerPosition()
+    if pMap and coord(px, py) then
+        local u, v = NS.ProjectPointToMap({mapID = pMap, x = px, y = py}, mapID)
+        if number(u) and number(v) then
+            prevU, prevV = u, v
+            prevInside = coord(u, v)
+            prevConnect = true
+        end
+    end
+    for idx = route.index, #route.steps do
+        local step = route.steps[idx]
+        local pt = step and NS.GetPoint(step.id)
+        if idx > route.index and step and (step.mode == "ship" or step.mode == "zeppelin" or step.mode == "tram") then
+            prevConnect = false
+        end
+        local u, v = pt and NS.ProjectPointToMap(pt, mapID)
+        if number(u) and number(v) then
+            local inside = coord(u, v)
+            if prevConnect and prevU and prevV and (prevInside or inside) then
+                local cu1, cv1, cu2, cv2 = clipUnitBox(prevU, prevV, u, v)
+                if cu1 then
+                    lineCount = lineCount + 1
+                    local outline = worldRouteOutlines[lineCount]
+                    if not outline then
+                        outline = canvas:CreateLine(nil, "OVERLAY", nil, 2)
+                        worldRouteOutlines[lineCount] = outline
+                    end
+                    outline:SetParent(canvas)
+                    outline:SetColorTexture(0.03, 0.05, 0.12, 0.82)
+                    outline:SetThickness(math.max(2.5, 4.5 * inverseScale))
+                    outline:SetStartPoint("TOPLEFT", canvas, width * cu1, -height * cv1)
+                    outline:SetEndPoint("TOPLEFT", canvas, width * cu2, -height * cv2)
+                    outline:Show()
+
+                    local core = worldRouteLines[lineCount]
+                    if not core then
+                        core = canvas:CreateLine(nil, "OVERLAY", nil, 3)
+                        worldRouteLines[lineCount] = core
+                    end
+                    core:SetParent(canvas)
+                    if idx == route.index then
+                        core:SetColorTexture(0.30, 0.94, 0.68, 0.96)
+                    else
+                        core:SetColorTexture(0.52, 0.68, 1.00, 0.90)
+                    end
+                    core:SetThickness(math.max(1.5, 2.6 * inverseScale))
+                    core:SetStartPoint("TOPLEFT", canvas, width * cu1, -height * cv1)
+                    core:SetEndPoint("TOPLEFT", canvas, width * cu2, -height * cv2)
+                    core:Show()
+                end
+            end
+            if inside then
+                dotCount = dotCount + 1
+                local dot = worldRouteDots[dotCount]
+                if not dot then
+                    dot = canvas:CreateTexture(nil, "OVERLAY", nil, 4)
+                    dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+                    worldRouteDots[dotCount] = dot
+                end
+                dot:SetParent(canvas)
+                local sz = (idx == #route.steps and 12 or 9) * inverseScale
+                dot:SetSize(sz, sz)
+                if idx == #route.steps then
+                    dot:SetVertexColor(0.30, 0.96, 0.70, 0.98)
+                elseif idx == route.index then
+                    dot:SetVertexColor(1.00, 0.84, 0.32, 0.96)
+                else
+                    dot:SetVertexColor(0.56, 0.72, 1.00, 0.92)
+                end
+                dot:ClearAllPoints()
+                dot:SetPoint("CENTER", canvas, "TOPLEFT", width * u, -height * v)
+                dot:Show()
+            end
+            prevU, prevV, prevInside, prevConnect = u, v, inside, true
+        else
+            prevU, prevV, prevInside, prevConnect = nil, nil, false, false
+        end
+    end
+    for i = lineCount + 1, #worldRouteOutlines do if worldRouteOutlines[i] then worldRouteOutlines[i]:Hide() end end
+    for i = lineCount + 1, #worldRouteLines do if worldRouteLines[i] then worldRouteLines[i]:Hide() end end
+    for i = dotCount + 1, #worldRouteDots do if worldRouteDots[i] then worldRouteDots[i]:Hide() end end
+end
+
 function NS.UpdateMapPin()
-    local point, map = (viewedID and NS.GetPoint(viewedID)) or activePoint(), WorldMapFrame
+    local map = WorldMapFrame
     local visible = map and call(map.IsVisible or map.IsShown, map)
-    if not point or not NS.ValidPoint(point) or not map or visible ~= true then
+    if not map or visible ~= true then
         if pin then pin:Hide() end
+    hideWorldRouteVisuals()
+        hideWorldRouteVisuals()
         return false
     end
     local canvas = call(map.GetCanvas, map)
     local mapID = call(map.GetMapID, map)
-    local x, y = projectedPoint(point, mapID)
     local width, height = call(canvas and canvas.GetWidth, canvas), call(canvas and canvas.GetHeight, canvas)
     local scale = call(map.GetCanvasScale, map)
-    if not canvas or not coord(x, y) or not number(width) or not number(height) or width <= 0 or height <= 0 then
+    if not canvas or not number(width) or not number(height) or width <= 0 or height <= 0 then
         if pin then pin:Hide() end
+    hideWorldRouteVisuals()
+        hideWorldRouteVisuals()
         return false
     end
     if not number(scale) or scale <= 0 then scale = 1 end
+
+    local point = (viewedID and NS.GetPoint(viewedID)) or activePoint()
+    local x, y = point and NS.ValidPoint(point) and projectedPoint(point, mapID) or nil, nil
+    if point and NS.ValidPoint(point) then x, y = projectedPoint(point, mapID) end
+    local route = not viewedID and NS.GetActiveRoute and NS.GetActiveRoute() or nil
+    local pinLabel = point and (point.name or "导航目的地") or nil
+
+    -- When viewing another map during a multi-step route, show the step/destination on that map instead of hiding!
+    if not coord(x, y) and route and not route.complete then
+        local chosenPoint, chosenX, chosenY, chosenIdx
+        for idx = route.index + 1, #route.steps do
+            local step = route.steps[idx]
+            local sp = step and NS.GetPoint(step.id)
+            if sp and NS.ValidPoint(sp) then
+                local sx, sy = projectedPoint(sp, mapID)
+                if coord(sx, sy) then
+                    if not chosenPoint or step.mustVisit or idx == #route.steps then
+                        chosenPoint, chosenX, chosenY, chosenIdx = sp, sx, sy, idx
+                    end
+                end
+            end
+        end
+        if chosenPoint then
+            point, x, y = chosenPoint, chosenX, chosenY
+            pinLabel = string.format("第 %d/%d 步 · %s", chosenIdx, #route.steps, chosenPoint.name or "导航目的地")
+        end
+    end
+
+    local inverseScale = 1 / scale
+    if route and not route.complete then
+        renderWorldMapRoute(canvas, mapID, width, height, inverseScale, route)
+    else
+        hideWorldRouteVisuals()
+    end
+
+    if not point or not NS.ValidPoint(point) or not coord(x, y) then
+        if pin then pin:Hide() end
+    hideWorldRouteVisuals()
+        return false
+    end
     if not pin then
         pin = CreateFrame("Frame", "MyForeverNavigatorMapPin", canvas)
         pin:EnableMouse(false)
@@ -364,11 +624,10 @@ function NS.UpdateMapPin()
     end
     pin:SetParent(canvas)
     pin:SetFrameLevel((call(canvas.GetFrameLevel, canvas) or 0) + 30)
-    local inverseScale = 1 / scale
     pin:SetScale(inverseScale)
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", canvas, "TOPLEFT", width * x / inverseScale, -height * y / inverseScale)
-    pin.label:SetText(point.name or "导航目的地")
+    pin.label:SetText(pinLabel or point.name or "导航目的地")
     pin:Show()
     return true
 end
@@ -376,6 +635,7 @@ end
 local function refresh()
     NS.UpdateMapPin()
     call(NS.RefreshHUD)
+    call(NS.RefreshZoneMap, true)
     call(NS.RefreshUI)
 end
 
@@ -434,9 +694,11 @@ function NS.Stop()
     viewedID = nil
     arrivalNotified = nil
     if pin then pin:Hide() end
+    hideWorldRouteVisuals()
     -- Native user waypoints may belong to the player or another addon.
     -- Stopping our HUD must never clear that shared state.
     call(NS.RefreshHUD)
+    call(NS.RefreshZoneMap, true)
     call(NS.RefreshUI)
     return true
 end
@@ -461,7 +723,7 @@ function NS.ShowOnMap(id)
         return false, "暂时无法打开目标地图"
     end
     local marked = setNativeTarget(point)
-    viewedID = point.id
+    viewedID = (not NS.DB or point.id ~= NS.DB.activeID) and point.id or nil
     NS.UpdateMapPin()
     return true, marked and "marker" or "map"
 end

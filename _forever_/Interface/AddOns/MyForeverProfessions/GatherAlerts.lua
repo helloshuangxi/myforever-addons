@@ -184,10 +184,14 @@ end
 
 -- Fallback display for a secret name: Blizzard's tooltip renders the stored
 -- tooltip record through its own secure path. Created on first use.
-local nameTip
-local function hideNameTip() if nameTip then pcall(nameTip.Hide, nameTip) end end
+local nameTip, lastTipData
+local function hideNameTip()
+    lastTipData = nil
+    if nameTip then pcall(nameTip.Hide, nameTip) end
+end
 local function showNameTip(data)
     if not plain(data, "table") then return false end
+    if nameTip and lastTipData == data and call(nameTip.IsShown, nameTip) == true then return true end
     if not nameTip then
         local ok, tip = pcall(CreateFrame, "GameTooltip", "MyForeverProfessionsGatherNameTip", UIParent, "GameTooltipTemplate")
         if not ok or not tip then return false end
@@ -199,7 +203,7 @@ local function showNameTip(data)
         nameTip:SetPoint("TOPLEFT", hud, "BOTTOMLEFT", 0, -2)
         nameTip:ProcessInfo({ tooltipData = data })
     end)
-    if not ok then hideNameTip() end
+    if ok then lastTipData = data else hideNameTip() end
     return ok
 end
 

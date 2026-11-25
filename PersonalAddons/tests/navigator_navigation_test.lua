@@ -619,4 +619,38 @@ eq(#NS.DB.custom,500,"initialization preserves saved locations")
 NS.DB.custom=oldCustom
 NS.Stop()
 eq(cleared,0,"quest workflows never clear shared native pin")
+
+-- Multi-step WorldMapFrame pin & instance ownership preservation:
+NS.GetActiveRoute = function()
+    if NS.DB and NS.DB.route and NS.DB.route.steps[NS.DB.route.index].id == NS.DB.activeID then
+        return NS.DB.route
+    end
+end
+local multiPlan = {
+    index = 1, destinationID = "city",
+    steps = {
+        {id = "east", mode = "walk", label = "前往东边NPC"},
+        {id = "city", mode = "walk", label = "前往城内NPC", mustVisit = true},
+    },
+}
+eq(NS.Start("east", multiPlan), true, "start multi-step route")
+WorldMapFrame:Show()
+WorldMapFrame.mapID = 1455
+eq(NS.UpdateMapPin(), true, "switching WorldMapFrame to downstream step map shows downstream route pin")
+contains(NS.MapPin.label.text, "第 2/2 步", "downstream WorldMap pin indicates step progress")
+contains(NS.MapPin.label.text, "城内NPC", "downstream WorldMap pin names destination")
+
+-- Instance transition (e.g. Deeprun Tram) preserves owned waypoint tracking for automatic next step:
+instance = true
+nativeTracking = false
+NS.OnNativeTrackingChanged()
+instance = false
+local beforeAutoPin = waypointCalls
+local step2Plan = {index = 2, destinationID = "city", steps = multiPlan.steps}
+eq(NS.Start("city", step2Plan, true), true, "automatic step after leaving instance")
+eq(waypointCalls, beforeAutoPin + 1, "owned native waypoint updates on automatic step after leaving instance")
+eq(nativeWaypoint.uiMapID, 1455, "native waypoint updated to new zone map")
+NS.GetActiveRoute = nil
+NS.Stop()
+
 print("navigator_navigation_test: " .. checks .. " checks passed")

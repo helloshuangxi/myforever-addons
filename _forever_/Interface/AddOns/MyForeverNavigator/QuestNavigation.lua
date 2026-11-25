@@ -332,6 +332,10 @@ function NS.RefreshQuestSession()
         NS.Stop();NS.Call(NS.RefreshHUD);NS.Call(NS.RefreshUI)
         return
     end
+    local currentPhase = readyForTurnIn(point.questID) and "turnin" or "objective"
+    if point.zoneMapPin == true and (not point.questPhase or point.questPhase == currentPhase) then
+        return
+    end
     local state = NS.BuildQuestNavigation(point.questID)
     for _, current in ipairs(state.targets) do
         if current.id == point.id and current.questPhase == point.questPhase then
@@ -342,6 +346,9 @@ function NS.RefreshQuestSession()
             end
             return
         end
+    end
+    if point.source == "client-quest-waypoint" and point.questPhase == currentPhase then
+        return
     end
     NS.Stop();NS.Call(NS.RefreshHUD);NS.Call(NS.RefreshUI)
     NS.Call(NS.Print, "任务目标已完成或发生变化，请再次双击任务选择下一目标或交付地点。")

@@ -18,7 +18,9 @@ local ROW_HEIGHT, ROW_STEP, PILL_HEIGHT, PILL_GAP = 36, 38, 24, 6
 local DETAILS_HEIGHT, EXTRA_HEIGHT = 92, 132
 local npcState = {query="",category="all",subcategory="all",sort="distance",faction="own",currentZone=false,page=1,subPage=1,filters=false,more=false}
 local placeState = {query="",category="favorites",sort="distance",page=1,more=false}
-local npcPage, placePage, navigationPage, routePage, npcBrowser, placeBrowser
+local dungeonState = {query="",category="dungeons",subcategory="all",sort="distance",page=1,more=false}
+local npcPage, placePage, navigationPage, routePage, itemPage, dungeonPage, npcBrowser, placeBrowser, dungeonBrowser
+local dungeonTabs = {}
 local categories, subcategories, workspaceTabs, placeTabs = {}, {}, {}, {}
 local subPrevious, subNext, subPageLabel, subTitle
 local createToggle, placeForm, mapInput, xInput, yInput, nameInput, saveButton, currentButton, importButton
@@ -393,6 +395,10 @@ local function refreshBrowser(browser)
         options.subcategory=state.subcategory
         options.currentZone=state.currentZone
         options.includeCustom=false
+    elseif browser.dungeon then
+        options.subcategory=state.subcategory
+        options.includeCustom=false
+        options.faction="all"
     end
     local search = browser.kind=="npc" and state.query~="" and NS.FuzzySearch or NS.Search
     browser.results=search(state.query,options) or {}
@@ -444,7 +450,7 @@ local function refreshBrowser(browser)
         end
     end
     browser.empty:SetShown(#list==0)
-    browser.empty:SetText(browser.kind=="npc" and "没有匹配的 NPC。\n可换一个用途或目录分类，\n也可展开筛选检查阵营与区域。"
+    browser.empty:SetText(browser.dungeon and "没有匹配的副本入口。\n可输入副本名、地区或简称，例如「死亡矿井」「VC」「黑石」。" or browser.kind=="npc" and "没有匹配的 NPC。\n可换一个用途或目录分类，\n也可展开筛选检查阵营与区域。"
         or (state.category=="favorites" and "还没有匹配的收藏。\n在 NPC 详情中点击「收藏地点」。" or "还没有匹配的自定义地点。\n可以新增坐标，或保存当前位置。"))
     if browser.kind=="npc" and #list==0 and catalogue and catalogue.status~="ready" then
         browser.empty:SetText("没有匹配的 NPC。\nQuestie 扩展目录尚未可用。\n请确认 Questie 与 QuestieDB 已启用并完成加载。")
@@ -646,8 +652,14 @@ function NS.RefreshUI()
     if not ready then return end
     npcPage:SetShown(workspace=="npc");placePage:SetShown(workspace=="places");navigationPage:SetShown(workspace=="navigation")
     if routePage then routePage:SetShown(workspace=="route") end
+    if itemPage then itemPage:SetShown(workspace=="items") end
+    if dungeonPage then dungeonPage:SetShown(workspace=="dungeons") end
     placeForm:SetShown(workspace=="places" and formShown)
     for id,b in pairs(workspaceTabs)do activeButton(b,id==workspace)end
+    if panel and panel.zoneMapToggle then
+        local shown = NS.DB and NS.DB.zoneMap and NS.DB.zoneMap.shown ~= false
+        activeButton(panel.zoneMapToggle, shown == true)
+    end
     if workspace=="npc" then
         updateSubcategories()
         for _,b in ipairs(categories)do activeButton(b,b.category==npcState.category)end
@@ -664,6 +676,12 @@ function NS.RefreshUI()
         NS.UI.search,NS.UI.rows,NS.UI.details=placeBrowser.search,placeBrowser.rows,placeBrowser.details
         NS.UI.moreToggle=placeBrowser.details.more
     elseif workspace=="route" and NS.RefreshRoutePlanner then NS.RefreshRoutePlanner()
+    elseif workspace=="items" and NS.RefreshItems then NS.RefreshItems()
+    elseif workspace=="dungeons" then
+        for id,b in pairs(dungeonTabs)do activeButton(b,id==dungeonState.subcategory)end
+        browserLayout(dungeonBrowser,PAGE_HEIGHT-36);refreshBrowser(dungeonBrowser)
+        NS.UI.search,NS.UI.rows,NS.UI.details=dungeonBrowser.search,dungeonBrowser.rows,dungeonBrowser.details
+        NS.UI.moreToggle=dungeonBrowser.details.more
     else NS.RefreshNavigationPage()end
     NS.UI.workspace=workspace
 end
@@ -681,16 +699,20 @@ function NS.CreateUI()
     panel:SetSize(WIDTH,HEIGHT);panel:SetFrameStrata("HIGH");panel:EnableMouse(true);Style.Panel(panel,"window")
     local scale=math.min(1,(UIParent:GetWidth()-30)/WIDTH,(UIParent:GetHeight()-30)/HEIGHT)
     panel:SetScale(math.max(.55,scale));restorePosition(panel,"panel",0,0)
-    local header=CreateFrame("Frame",nil,panel);header:SetPoint("TOPLEFT");header:SetPoint("TOPRIGHT",-36,0);header:SetHeight(40);drag(panel,header,"panel")
-    local title=label(panel,300,24,"GameFontNormalLarge",colors.title);title:SetPoint("TOPLEFT",16,-11);title:SetText("世界向导")
+    local header=CreateFrame("Frame",nil,panel);header:SetPoint("TOPLEFT");header:SetPoint("TOPRIGHT",-104,0);header:SetHeight(40);drag(panel,header,"panel")
+    local title=label(panel,260,24,"GameFontNormalLarge",colors.title);title:SetPoint("TOPLEFT",16,-11);title:SetText("世界向导")
     Style.SetType(title,"title","text")
     if Style.WindowTitle then Style.WindowTitle(title,"世界向导") end
     if Style.TitleRule then Style.TitleRule(panel,16,nil,220,38) end
     if Style.HintBar then Style.HintBar(panel,{{"左键","选择"},{"Esc","关闭"}},"/myui 摆放面板") end
     local close=Style.CloseButton(panel,function()panel:Hide()end);close:SetPoint("TOPRIGHT",-8,-8)
-    for i,item in ipairs({{"npc","找 NPC"},{"places","我的地点"},{"navigation","当前导航"},{"route","问路"}})do
+    panel.zoneMapToggle=button(panel,"小地图",60,22,function()
+        if NS.ToggleZoneMap then NS.ToggleZoneMap() end
+    end,"pill")
+    panel.zoneMapToggle:SetPoint("TOPRIGHT",-36,-8)
+    for i,item in ipairs({{"npc","找 NPC"},{"places","我的地点"},{"navigation","当前导航"},{"route","路线"},{"dungeons","副本"},{"items","物品"}})do
         local id=item[1]
-        local b=button(panel,item[2],96,26,function()setWorkspace(id)end,"pill");b:SetPoint("TOPLEFT",16+(i-1)*102,-44)
+        local b=button(panel,item[2],64,26,function()setWorkspace(id)end,"pill");b:SetPoint("TOPLEFT",16+(i-1)*69,-44)
         workspaceTabs[id]=b
     end
     npcPage=CreateFrame("Frame",nil,panel);npcPage:SetPoint("TOPLEFT",16,-PAGE_TOP);npcPage:SetSize(INNER,PAGE_HEIGHT)
@@ -699,6 +721,11 @@ function NS.CreateUI()
     if NS.CreateRoutePlanner then
         routePage=CreateFrame("Frame",nil,panel);routePage:SetPoint("TOPLEFT",16,-PAGE_TOP);routePage:SetSize(INNER,PAGE_HEIGHT)
         NS.CreateRoutePlanner(routePage, {label=label, button=button, input=input, colors=colors, open=setWorkspace})
+    end
+    dungeonPage=CreateFrame("Frame",nil,panel);dungeonPage:SetPoint("TOPLEFT",16,-PAGE_TOP);dungeonPage:SetSize(INNER,PAGE_HEIGHT)
+    if NS.CreateItemSearch then
+        itemPage=CreateFrame("Frame",nil,panel);itemPage:SetPoint("TOPLEFT",16,-PAGE_TOP);itemPage:SetSize(INNER,PAGE_HEIGHT)
+        NS.CreateItemSearch(itemPage, {label=label, button=button, input=input, colors=colors, open=setWorkspace})
     end
     -- NPC page: search, purpose pills, subcategory pills, then the result list.
     for _,c in ipairs(categoryList())do
@@ -764,6 +791,14 @@ function NS.CreateUI()
         box:SetScript("OnTabPressed",function(self)self:ClearFocus();nextBox:SetFocus()end)
     end
     placeBrowser=createBrowser(placePage,placeState,"places",40)
+    dungeonBrowser=createBrowser(dungeonPage,dungeonState,"places",40);dungeonBrowser.dungeon=true
+    dungeonBrowser:SetPoint("TOPLEFT",0,-36)
+    if dungeonBrowser.search.hint then dungeonBrowser.search.hint:SetText("搜索副本名、地区或简称") end
+    for i,item in ipairs({{"all","全部入口"},{"dungeons:dungeon","五人副本"},{"dungeons:raid","团队副本"}})do
+        local id=item[1]
+        local b=button(dungeonPage,item[2],96,26,function()dungeonState.subcategory=id;dungeonState.page=1;dungeonState.selectedID=nil;dungeonState.more=false;NS.RefreshUI()end,"pill")
+        b:SetPoint("TOPLEFT",(i-1)*102,0);dungeonTabs[id]=b
+    end
     local hint=nil
     local nav={}
     nav.empty=CreateFrame("Frame",nil,navigationPage);nav.empty:SetAllPoints(navigationPage)
@@ -813,12 +848,13 @@ function NS.CreateUI()
     end)
     UISpecialFrames=UISpecialFrames or {};table.insert(UISpecialFrames,"MyForeverNavigatorPanel")
     panel:Hide();createHUD()
+    if NS.CreateZoneMap then NS.CreateZoneMap() end
     NS.Panel=panel
-    NS.UI={panel=panel,hud=hud,workspaceTabs=workspaceTabs,npcCategories=categories,subcategories=subcategories,
+    NS.UI={panel=panel,hud=hud,zoneMapToggle=panel.zoneMapToggle,workspaceTabs=workspaceTabs,npcCategories=categories,subcategories=subcategories,
         subPrevious=subPrevious,subNext=subNext,subPageLabel=subPageLabel,subTitle=subTitle,sidebarHint=hint,placeTabs=placeTabs,
         createToggle=createToggle,form=placeForm,filterToggle=npcBrowser.filterToggle,
         npcBrowser=npcBrowser,placeBrowser=placeBrowser,npcPage=npcPage,placePage=placePage,navigationPage=navigationPage,
-        nav=nav,routePage=routePage,mapInput=mapInput,xInput=xInput,yInput=yInput,nameInput=nameInput,save=saveButton,current=currentButton,import=importButton,
+        nav=nav,routePage=routePage,itemPage=itemPage,dungeonPage=dungeonPage,dungeonBrowser=dungeonBrowser,dungeonTabs=dungeonTabs,mapInput=mapInput,xInput=xInput,yInput=yInput,nameInput=nameInput,save=saveButton,current=currentButton,import=importButton,
         faction=npcBrowser.faction,zone=npcBrowser.zone,sort=npcBrowser.sort}
     panel.controls=NS.UI
     ready=true;NS.RefreshUI()

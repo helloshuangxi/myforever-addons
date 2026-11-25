@@ -8,13 +8,38 @@ local function mfLayout(name, ...)
         return ok and result or nil
     end
 end
-local restoredQuestion
-local initialized, tick, mapTick = false, 0, 0
+local initialized, tick, mapTick, zoneMapTick = false, 0, 0, 0
 
 function NS.HandleCommand(message)
     local command, rest = (message or ""):match("^[ \t]*([^ \t]*)[ \t]*(.-)[ \t]*$")
     command = string.lower(command)
-    if command == "route" or command == "ask" then NS.OpenRoutePlanner(rest,nil,command == "ask"); return end
+    if command == "route" then NS.OpenRoutePlanner(rest); return end
+    if command == "item" or command == "items" then NS.OpenItems(rest); return end
+    if command == "map" or command == "minimap" then
+        local arg = string.lower(rest or "")
+        if arg == "reset" then
+            if NS.ResetZoneMap then NS.ResetZoneMap() end
+            NS.Print("已重置导航小地图位置与设置。")
+        elseif arg == "on" or arg == "show" then
+            if NS.ToggleZoneMap then NS.ToggleZoneMap(true) end
+        elseif arg == "off" or arg == "hide" then
+            if NS.ToggleZoneMap then NS.ToggleZoneMap(false) end
+        elseif arg == "collapse" or arg == "fold" then
+            if NS.ToggleZoneMapCollapse then NS.ToggleZoneMapCollapse() end
+        elseif NS.ToggleZoneMap then
+            local shown = NS.ToggleZoneMap()
+            NS.Print(shown and "已显示导航小地图。" or "已隐藏导航小地图。")
+        end
+        return
+    end
+    if command == "dungeon" or command == "dungeons" then
+        NS.ToggleUI(true)
+        if NS.UI and NS.UI.workspaceTabs and NS.UI.workspaceTabs.dungeons then
+            NS.UI.workspaceTabs.dungeons:Click()
+            if rest ~= "" and NS.UI.dungeonBrowser then NS.UI.dungeonBrowser.search:SetText(rest) end
+        end
+        return
+    end
     if command == "stop" then NS.Stop(); return end
     if command == "reset" then
         NS.DB.panel, NS.DB.hud = {x=0,y=0}, {x=0,y=0}
@@ -25,12 +50,13 @@ function NS.HandleCommand(message)
             NS.Launcher:ClearAllPoints()
             NS.Launcher:SetPoint("TOPRIGHT",UIParent,"TOPRIGHT",-30,-287)
         end
+        if NS.ResetZoneMap then NS.ResetZoneMap() end
         NS.ToggleUI(true)
         NS.Print("已重置窗口位置。")
         return
     end
     if command == "help" then
-        NS.Print("/mynav ask 问题 交给我的无限客户端分步问路；双击原生任务列表可导航任务目标；/mynav quest [任务ID]；/mynav 打开目录或搜索；/mynav way X Y 名称；/mynav way #地图ID X Y 名称；/mynav go 地图ID X Y 名称；/mynav pin；/mynav save 名称；/mynav stop。坐标填 0–100。")
+        NS.Print("/mynav map [on|off|reset] 开关或重置导航小地图；/mynav route 地点 查找路线；双击原生任务列表可导航任务目标；/mynav quest [任务ID]；/mynav item 物品名 查物品来源；/mynav dungeon 查副本入口；/mynav 打开目录或搜索；/mynav way X Y 名称；/mynav way #地图ID X Y 名称；/mynav go 地图ID X Y 名称；/mynav pin；/mynav save 名称；/mynav stop。坐标填 0–100。")
         return
     end
     if command == "quest" then
@@ -116,7 +142,9 @@ local function makeLauncher()
         end,
     })
     b:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then NS.Stop() else NS.ToggleUI() end
+        if button == "RightButton" then NS.Stop()
+        elseif IsShiftKeyDown and IsShiftKeyDown() and NS.ToggleZoneMap then NS.ToggleZoneMap()
+        else NS.ToggleUI() end
     end)
     b:SetScript("OnDragStart", function(self)
         self:StartMoving()
@@ -133,7 +161,7 @@ local function makeLauncher()
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("我的无限 · 世界向导")
-        GameTooltip:AddLine("左键打开 · 右键停止导航", 1, 0.9, 0.7)
+        GameTooltip:AddLine("左键打开 · 右键停止导航 · Shift+左键小地图", 1, 0.9, 0.7)
         GameTooltip:AddLine("按住左键拖动 · /mynav", 0.85, 0.88, 0.9)
         GameTooltip:Show()
     end)
@@ -145,6 +173,9 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+frame:RegisterEvent("ZONE_CHANGED")
+frame:RegisterEvent("ZONE_CHANGED_INDOORS")
+frame:RegisterEvent("MAP_EXPLORATION_UPDATED")
 frame:RegisterEvent("QUEST_LOG_UPDATE")
 frame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == addonName and not initialized then
@@ -157,13 +188,14 @@ frame:SetScript("OnEvent", function(_, event, name)
         SlashCmdList.MYFOREVERNAVIGATOR = NS.HandleCommand
         NS.Print("世界向导 "..NS.VERSION.." 试用版已加载，点击绿色「导」或 /mynav 打开。Questie 就绪后扩展 NPC 目录，坐标是参考位置。")
     elseif initialized and event ~= "ADDON_LOADED" then
-        if event == "PLAYER_ENTERING_WORLD" and not restoredQuestion then
-            restoredQuestion = true
-            if NS.RestoreClientQuestion then NS.RestoreClientQuestion() end
-        end
         if event == "QUEST_LOG_UPDATE" then
             if NS.RefreshQuestSession then NS.RefreshQuestSession() end
-            if NS.RefreshClientQuestion then NS.RefreshClientQuestion() end
+            if NS.OnZoneMapQuestsUpdated then NS.OnZoneMapQuestsUpdated() end
+        end
+        if event == "MAP_EXPLORATION_UPDATED" then
+            if NS.OnZoneMapExplorationUpdated then NS.OnZoneMapExplorationUpdated() end
+        elseif NS.RefreshZoneMap then
+            NS.RefreshZoneMap(event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA")
         end
         NS.RefreshHUD()
         if not NS.Panel or NS.Panel:IsShown() then NS.RefreshUI() end
@@ -173,7 +205,12 @@ end)
 frame:SetScript("OnUpdate", function(_, elapsed)
     if not initialized then return end
     if NS.UpdateQuestieCatalog then NS.UpdateQuestieCatalog(elapsed) end
-    tick, mapTick = tick + elapsed, mapTick + elapsed
+    if NS.UpdateItemIndex then NS.UpdateItemIndex(elapsed) end
+    tick, mapTick, zoneMapTick = tick + elapsed, mapTick + elapsed, zoneMapTick + elapsed
+    if zoneMapTick >= 0.05 then
+        zoneMapTick = 0
+        if NS.UpdateZoneMap then NS.UpdateZoneMap() end
+    end
     if tick >= 0.2 then
         tick = 0
         if NS.UpdateRouteProgress then NS.UpdateRouteProgress() end

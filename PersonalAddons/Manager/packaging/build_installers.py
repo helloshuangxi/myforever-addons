@@ -101,7 +101,7 @@ def build(args, rid, output, env):
         (image_stage / "Applications").symlink_to("/Applications", target_is_directory=True)
         (image_stage / "安装说明.txt").write_text(
             "将 MyForeverManager 拖到 Applications（应用程序），再从应用程序打开。\n"
-            "首次替换旧版前请退出管理器。设置和行为数据保留在用户资料目录。\n"
+            "首次替换旧版前请退出管理器。原有设置保留在用户资料目录。\n"
             + ("试用版：管理器自身可自动下载更新，正常退出时安装。\nMac 为临时签名，尚未 Apple Developer ID 签名或公证。\n" if args.release else
                "候选版：尚未 Apple Developer ID 签名或公证，公开更新源尚未启用。\n"))
         installer = output / f"MyForeverManager-{version}-Trial-{rid}.dmg"

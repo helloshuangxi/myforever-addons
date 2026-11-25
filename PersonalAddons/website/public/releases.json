@@ -1,7 +1,73 @@
 {
   "schema_version": 1,
-  "latest": "0.10.0",
+  "latest": "0.10.4",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverChat",
+      "display_name": "我的微信式聊天",
+      "homepage": "https://afabiaoge.xyz/",
+      "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
+      "automatic_install": false,
+      "version": "0.10.4",
+      "channel": "trial",
+      "published_at": "2026-11-25",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "快速回复窗口每次按回车完成输入后，输入框自动失去焦点，方便立即使用移动和技能按键，不再把后续操作键误打进草稿。",
+        "快速回复小窗保持打开且未聚焦期间，下次再按回车会自动让快速回复输入框重新获得焦点，并保留当前会话与草稿。",
+        "小窗打开但未聚焦时，按 / 输入斜线命令、原生回复快捷键与关闭小窗后的普通回车仍正常使用游戏原生聊天框。"
+      ],
+      "validation": [
+        "15 个 Lua 文件语法检查与 15 套聊天模拟检查（共 2,187 项断言）通过，覆盖回车失焦、同帧防弹回、再按回车重获焦点、斜线命令与原生密语放行、小窗关闭后原生回车恢复；模拟检查不等同游戏实测。",
+        "本次没有操作或重载游戏客户端：快速回复在真实客户端中的回车切换手感、战斗内按键衔接与输入法状态仍需玩家进游戏验证。",
+        "真实社区收发与私聊投递仍需相应成员场景验证。"
+      ],
+      "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.4-Trial.zip",
+        "filename": "MyForeverChat-0.10.4-Trial.zip",
+        "size_bytes": 131839,
+        "sha256": "60408454fe764c70d3e45e54d42e77e2b3a3851ebf0e8e243cb664bd0664fe40"
+      }
+    },
+    {
+      "schema_version": 1,
+      "name": "MyForeverChat",
+      "display_name": "我的微信式聊天",
+      "homepage": "https://afabiaoge.xyz/",
+      "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
+      "automatic_install": false,
+      "version": "0.10.3",
+      "channel": "trial",
+      "published_at": "2026-11-22",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "修正快速回复（Ctrl+X）：总是打开最后一个弹出泡泡所属的会话，不再被鼠标悬停的旧泡泡、翻到第二页或已过期的最新泡泡带偏；没有泡泡时仍回到最近私聊。",
+        "消息泡泡移到屏幕右下；快速回复小窗在当前「聊」图标旁展开，并限制在屏幕内，Esc 收起时保留草稿。",
+        "新增公共频道弹窗总开关：首次安装和从旧版升级默认关闭，频道记录仍可查看；公会、小队、团队、社区群聊和私聊提醒不受影响。"
+      ],
+      "validation": [
+        "15 套聊天模拟检查通过，新增「最新泡泡排在第二页时仍回复它」并把「悬停优先」改为「最新优先」；模拟不等同游戏实测。",
+        "本次没有操作或重载游戏客户端：快速回复在真实多会话中的行为、泡泡与小窗的实际布局需要玩家进游戏验证。",
+        "真实社区收发与私聊投递仍需相应成员场景验证。"
+      ],
+      "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。0.10.3 同时包含 0.10.1 与 0.10.2 的改动。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.3-Trial.zip",
+        "filename": "MyForeverChat-0.10.3-Trial.zip",
+        "size_bytes": 130199,
+        "sha256": "4385f89a9f454d2dcd88a63c002028f389aa1e8892e3892be6c68ece01372311"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverChat",

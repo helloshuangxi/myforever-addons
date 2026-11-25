@@ -1,5 +1,5 @@
 local _, NS = ...
-NS.VERSION = "0.7.1"
+NS.VERSION = "0.8.0"
 
 function NS.Number(value)
     return not (issecretvalue and issecretvalue(value)) and type(value) == "number"
@@ -43,6 +43,20 @@ function NS.NormalizeDB(value)
         panel = position(old.panel), hud = position(old.hud or {y=180}),
         minimapAngle = NS.Number(old.minimapAngle) and old.minimapAngle or 210}
     db.launcher = position(old.launcher or {point="TOPRIGHT",relativePoint="TOPRIGHT",x=-30,y=-287})
+    local zm = type(old.zoneMap) == "table" and old.zoneMap or {}
+    local rawPos = zm.position
+    if type(rawPos) == "table" and rawPos.point == "TOPRIGHT" and rawPos.x == -24 and rawPos.y == -340 then
+        rawPos = nil
+    end
+    db.zoneMap = {
+        shown = zm.shown ~= false,
+        collapsed = zm.collapsed == true,
+        alpha = NS.Number(zm.alpha) and math.max(0.25, math.min(0.95, zm.alpha)) or 0.68,
+        zoom = NS.Number(zm.zoom) and math.max(1.0, math.min(4.0, zm.zoom)) or 1.0,
+        scale = NS.Number(zm.scale) and math.max(0.65, math.min(1.60, zm.scale)) or 1.0,
+        width = NS.Number(zm.width) and math.max(140, math.min(560, math.floor(zm.width + 0.5))) or nil,
+        position = position(rawPos or {point="TOPRIGHT",relativePoint="TOPRIGHT",x=-238,y=-66}),
+    }
     if type(old.favorites) == "table" then
         for id, yes in pairs(old.favorites) do
             if type(id) == "string" and #id <= 100 and not id:match("^quest:") and yes == true then db.favorites[id] = true end
@@ -68,7 +82,6 @@ function NS.NormalizeDB(value)
     if NS.NormalizeRouteKnowledge then db.routeKnowledge = NS.NormalizeRouteKnowledge(old.routeKnowledge) end
     if type(old.activeID) == "string" and #old.activeID <= 100 then db.activeID = old.activeID end
     if NS.NormalizeRouteIntents then db.routeIntents=NS.NormalizeRouteIntents(old.routeIntents) end
-    if NS.NormalizeClientAI then db.clientAI=NS.NormalizeClientAI(old.clientAI) end
     if NS.NormalizeRoute then db.route = NS.NormalizeRoute(old.route, db.activeID) end
     if NS.NormalizeTransit then db.transit = NS.NormalizeTransit(old.transit) end
     return db
@@ -76,6 +89,8 @@ end
 function NS.GetPoint(id)
     if type(id) ~= "string" then return nil end
     if id:match("^askq:%d+:") and NS.GetClientQuestPoint then return NS.GetClientQuestPoint(id) end
+    if id:match("^qitem:%d+:") and NS.GetQuestItemPoint then return NS.GetQuestItemPoint(id) end
+    if id:match("^item:%d+:") and NS.GetItemSourcePoint then return NS.GetItemSourcePoint(id) end
     if NS.TransientPoint and NS.TransientPoint.id == id then return NS.TransientPoint end
     if NS.GetTransitPoint then
         local stop = NS.GetTransitPoint(id)
@@ -108,7 +123,10 @@ function NS.Initialize(value)
     -- Questie builds after its locale and Forever corrections are ready.
     -- Keep a stable catalogue ID pending; never persist third-party records.
     if not NS.GetPoint(NS.DB.activeID) and not (type(NS.DB.activeID) == "string"
-        and (NS.DB.activeID:match("^questie%-npc%-%d+%-%d+$") or (NS.DB.route and NS.DB.activeID:match("^askq:%d+:")))) then NS.DB.activeID = nil end
+        and (NS.DB.activeID:match("^questie%-npc%-%d+%-%d+$")
+            or NS.DB.activeID:match("^item:%d+:%a+:%a+:%d+:%d+$")
+            or (NS.DB.route and NS.DB.activeID:match("^askq:%d+:")))) then NS.DB.activeID = nil end
+    if NS.RestoreNativeOwnership then NS.RestoreNativeOwnership() end
     return NS.DB
 end
 function NS.Print(message)

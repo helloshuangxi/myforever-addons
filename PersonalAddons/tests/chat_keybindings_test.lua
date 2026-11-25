@@ -3,8 +3,57 @@ local function check(value, label) checks=checks+1; assert(value,label) end
 local base="_forever_/Interface/AddOns/MyForeverChat/"
 local frames, overrides, timers={}, {}, {}
 local combat, control, shift, alt, meta=false,false,false,false,false
-local activated=0
-local NS={QuickReply=function() activated=activated+1 end}
+local activated, quickOpen, quickFocused = 0, false, false
+local NS={
+    QuickReply=function() activated=activated+1 end,
+    IsQuickReplyOpen=function() return quickOpen end,
+    FocusQuickReply=function() quickFocused=true; return true end,
+    BlurQuickReply=function() quickFocused=false; return true end,
+}
+local hooks={}
+hooksecurefunc=function(target,name,fn)
+    if type(target)=="string" then
+        local orig=_G[target]
+        _G[target]=function(...) local r=orig(...); fn(...); return r end
+    else
+        local orig=target[name]
+        target[name]=function(...) local r=orig(...); fn(...); return r end
+    end
+    hooks[#hooks+1]=name
+end
+local nativeBox={
+    focused=false, shown=false, chatType="SAY", tellTarget=nil, text="",
+    SetFocus=function(self) self.focused=true end,
+    ClearFocus=function(self) self.focused=false end,
+    GetChatType=function(self) return self.chatType end,
+    SetChatType=function(self,v) self.chatType=v end,
+    GetTellTarget=function(self) return self.tellTarget end,
+    SetTellTarget=function(self,v) self.tellTarget=v end,
+}
+local activeNativeWindow
+ChatFrameUtil={
+    GetActiveWindow=function() return activeNativeWindow end,
+    ActivateChat=function(box) activeNativeWindow=box; box.shown=true; box:SetFocus() end,
+    DeactivateChat=function(box) if activeNativeWindow==box then activeNativeWindow=nil end; box.shown=false; box:ClearFocus() end,
+    OpenChat=function(text,chatFrame)
+        ChatFrameUtil.ActivateChat(nativeBox)
+        nativeBox.text=text or ""
+        return nativeBox
+    end,
+    ReplyTell=function(chatFrame)
+        nativeBox:SetChatType("WHISPER"); nativeBox:SetTellTarget("原生密语好友-家族")
+        ChatFrameUtil.OpenChat("",chatFrame)
+    end,
+    ReplyTell2=function(chatFrame)
+        nativeBox:SetChatType("WHISPER"); nativeBox:SetTellTarget("上次发送对象-家族")
+        ChatFrameUtil.OpenChat("",chatFrame)
+    end,
+    SendBNetTell=function(name)
+        nativeBox:SetChatType("BN_WHISPER"); nativeBox:SetTellTarget(name)
+        ChatFrameUtil.OpenChat("")
+    end,
+}
+issecretvalue=function(v) return type(v)=="table" and v.__secret==true end
 CreateFrame=function()
     local frame={events={},scripts={}}
     function frame:RegisterEvent(name) self.events[name]=true end
@@ -53,4 +102,47 @@ nextFrame(); combat=true; NS.RunQuickReplyShortcut()
 check(activated==2 and #overrides==1,"existing shortcut operates in combat without rebinding")
 nextFrame(); NS.RunQuickReplyShortcut()
 check(activated==3,"next keypress remains responsive")
+-- Enter bridge operates even in combat, ignores non-empty/slash/reply native opens, and prevents same-frame bounce.
+quickOpen=false; quickFocused=false
+ChatFrameUtil.OpenChat("")
+check(activeNativeWindow==nativeBox and nativeBox.focused and not quickFocused,
+    "closed quick reply leaves stock Enter chat completely untouched")
+ChatFrameUtil.DeactivateChat(nativeBox)
+quickOpen=true; quickFocused=false; combat=true
+NS.SuppressQuickReplyEnter()
+ChatFrameUtil.OpenChat("")
+check(activeNativeWindow==nil and not nativeBox.focused and not nativeBox.shown and not quickFocused,
+    "same-frame Enter after dropping quick-reply focus neither refocuses quick reply nor leaves stock chat open")
+nextFrame()
+ChatFrameUtil.OpenChat("")
+check(activeNativeWindow==nil and not nativeBox.focused and quickFocused,
+    "next Enter while quick reply is open and unfocused focuses quick reply even in combat")
+nextFrame(); quickFocused=false
+ChatFrameUtil.OpenChat("/")
+check(activeNativeWindow==nativeBox and nativeBox.focused and nativeBox.text=="/" and not quickFocused,
+    "slash command open still activates stock chat box while quick reply is open")
+ChatFrameUtil.DeactivateChat(nativeBox)
+ChatFrameUtil.OpenChat("|Hitem:6948::::::::60:::::|h[炉石]|h")
+check(activeNativeWindow==nativeBox and nativeBox.focused and not quickFocused,
+    "item link open still activates stock chat box when quick reply is unfocused")
+ChatFrameUtil.DeactivateChat(nativeBox)
+ChatFrameUtil.OpenChat("",{name="DedicatedChatFrame"})
+check(activeNativeWindow==nativeBox and nativeBox.focused and not quickFocused,
+    "targeted chatFrame OpenChat is not hijacked by quick reply")
+ChatFrameUtil.DeactivateChat(nativeBox)
+ChatFrameUtil.ReplyTell()
+nextFrame()
+check(activeNativeWindow==nativeBox and nativeBox.focused and nativeBox.chatType=="WHISPER"
+    and nativeBox.tellTarget=="原生密语好友-家族" and not quickFocused,
+    "native R reply preserves whisper target and keeps stock chat active")
+ChatFrameUtil.DeactivateChat(nativeBox)
+ChatFrameUtil.SendBNetTell("好友#5123")
+nextFrame()
+check(activeNativeWindow==nativeBox and nativeBox.focused and nativeBox.chatType=="BN_WHISPER"
+    and nativeBox.tellTarget=="好友#5123" and not quickFocused,
+    "native Battle.net tell preserves target and keeps stock chat active")
+ChatFrameUtil.DeactivateChat(nativeBox)
+ChatFrameUtil.OpenChat({__secret=true})
+check(not quickFocused,"secret OpenChat argument is safely ignored without error")
+combat=false
 print("chat_keybindings_test: "..checks.." checks passed")

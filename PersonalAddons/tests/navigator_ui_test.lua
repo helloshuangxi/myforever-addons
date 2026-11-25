@@ -87,7 +87,7 @@ C_Map={GetBestMapForUnit=function()return 1455 end,GetMapInfo=function(id)return
 UnitFactionGroup=function()return "Alliance"end
 local NS={}
 local root="_forever_/Interface/AddOns/MyForeverNavigator/"
-for _,file in ipairs({"Core.lua","Data.lua","Classification.lua"})do assert(loadfile(root..file))("MyForeverNavigator",NS)end
+for _,file in ipairs({"Core.lua","Data.lua","DungeonEntrances.lua","Classification.lua"})do assert(loadfile(root..file))("MyForeverNavigator",NS)end
 local trainerGroups={"warrior","paladin","hunter","rogue","priest","shaman","mage","warlock","druid"}
 assert(NS.Categories[1].id=="trainers","class trainers must be present in real catalogue")
 local professionPoints={
@@ -135,8 +135,10 @@ dofile("_forever_/Interface/AddOns/MyForeverNavigator/MyForeverStyle.lua")
 assert(loadfile(root.."UI.lua"))("MyForeverNavigator",NS)
 assert(loadfile(root.."RoutePlanner.lua"))("MyForeverNavigator",NS)
 assert(loadfile(root.."GameBridge.lua"))("MyForeverNavigator",NS)
-NS.DB.clientAI=NS.NormalizeClientAI(nil)
 assert(loadfile(root.."RouteUI.lua"))("MyForeverNavigator",NS)
+assert(loadfile(root.."QuestData.lua"))("MyForeverNavigator",NS)
+assert(loadfile(root.."ItemSearch.lua"))("MyForeverNavigator",NS)
+assert(loadfile(root.."ItemUI.lua"))("MyForeverNavigator",NS)
 NS.CreateUI()
 local ui=NS.UI
 local function category(id)
@@ -512,21 +514,12 @@ local r=NS.RoutePlannerUI
 ui.workspaceTabs.route:Click()
 eq(ui.workspace,"route","dedicated directions tab opens")
 NS.OpenRoutePlanner("完全查不到的测试问法")
-eq(r.copy:IsVisible(),true,"no reload is required to send")
-eq(MyForeverNavigatorOutbox.question,"完全查不到的测试问法","only submitted question is staged")
-local question=MyForeverNavigatorOutbox.question
-contains(r.question.text,question,"submitted question remains visible")
-r.query:SetText("还在编辑的新草稿")
-contains(r.question.text,question,"draft does not erase the pending question")
-eq(r.copy:IsVisible(),true,"pending controls survive editing a draft")
-r.copy:Click()
-contains(r.outgoing:GetText(),"MFNQ1~","complete request can be copied")
-eq(r.outgoing.highlighted,true,"request selected for actual system copy")
-r.exchange:SetText("MFNA1~wrong~答~0~END")
-contains(r.detail.text,"另一条","reject mismatched answer without clearing original")
-eq(NS.ClientQuestionStatus(),"pending","stale reply does not consume pending question")
-r.cancel:Click()
-eq(NS.ClientQuestionStatus(),"none","explicit cancel clears pending request")
+eq(MyForeverNavigatorOutbox,nil,"the route planner never stages a client question")
+eq(r.copy,nil,"no client transfer controls exist")
+eq(r.exchange,nil,"no client reply box exists")
+contains(r.question.text,"完全查不到的测试问法","submitted query remains visible")
+eq(NS.SubmitClientQuestion,nil,"client question API removed")
+eq(NS.ClientQuestionStatus,nil,"client question status API removed")
 -- Existing pasted route codes can still be reviewed after upgrading.
 NS.RouteWebURL("完全查不到的测试问法")
 NS.OpenRoutePlanner("/mynav route MFN1@9de35399~采矿训练师~钓鱼训练师")
@@ -553,7 +546,7 @@ contains(ui.nav.routeSteps.text,"1. ","current journey has numbered legs")
 eq(ui.nav.resume.label.text,"下一步","next-leg action exposed in panel")
 ui.nav.resume:Click()
 eq(NS.GetActiveRoute(),nil,"skip uses the route state machine")
-NS.OpenRoutePlanner();r.query:SetText("军需官");r.localSearch:Click()
+NS.OpenRoutePlanner();r.query:SetText("军需官");r.search:Click()
 
 eq(r.zones:IsVisible(),true,"results support geographical grouping")
 r.zones:Click()
@@ -561,7 +554,7 @@ eq(r.rows[1].mapKey~=nil,true,"group row references an actual map")
 r.rows[1]:Click()
 eq(r.rows[1].pointID~=nil,true,"map selection reveals actual local points")
 r.rows[1]:Click();r.start:Click()
-NS.OpenRoutePlanner();r.query:SetText("军需官");r.localSearch:Click()
+NS.OpenRoutePlanner();r.query:SetText("军需官");r.search:Click()
 
 contains(r.title.text,"已记住","confirmed query reuses local knowledge")
 r.repick:Click()
@@ -574,23 +567,39 @@ contains(r.rows[1].label.text,professionPoints[1].name,"explicit selected point 
 r.start:Click()
 eq(NS.DB.activeID,professionPoints[1].id,"explicit point ID reaches navigation")
 eq(NS.NewRouteQuery("军需官").ids[1]~=professionPoints[1].id,true,"an explicit selection does not rewrite an unrelated cached phrase")
--- A character returning after the send reload sees the waiting question,
--- then the reply on the next login. Only the explicit start begins navigation.
-NS.OpenRoutePlanner()
-local q=assert(NS.SubmitClientQuestion("我想找一位采矿训练师"))
-local beforeClientStart=routesStarted
-NS.RestoreClientQuestion()
-eq(r.query:GetText(),q.question,"restore shows the saved question")
-eq(r.exchange.holder:IsVisible(),true,"saved question accepts a live paste")
-r.exchange:SetText("MFNA1~"..q.id.."~请前往训练师处。~1~place~采矿训练师~学习采矿。~END")
-if not r.start:IsVisible() then r.rows[1]:Click() end
-eq(r.start:IsVisible(),true,"returned route can be started")
-eq(r.copy:IsVisible(),false,"received reply hides transfer controls")
-contains(r.question.text,q.question,"answer keeps the original question visible")
-eq(routesStarted,beforeClientStart,"return only previews the answer")
-r.start:Click()
-eq(routesStarted,beforeClientStart+1,"start activates native itinerary")
-eq(NS.ClientQuestionStatus(),"none","completed request consumed")
 NS.OpenRoutePlanner("我想找一位采矿训练师")
-eq(NS.ClientQuestionStatus(),"none","confirmed question needs no desktop round-trip")
+eq(MyForeverNavigatorOutbox,nil,"local lookup never needs a desktop round-trip")
+-- Dungeon entrance tab lists entrances separately from NPCs.
+for _,p in ipairs(NS.Points)do if p.category=="dungeons" then dungeonCount=(dungeonCount or 0)+1 end end
+ui.workspaceTabs.dungeons:Click()
+eq(ui.workspace,"dungeons","dungeon tab opens")
+eq(ui.dungeonBrowser.rows[1]:IsVisible(),true,"dungeon entrances are listed")
+ui.dungeonBrowser.search:SetText("死亡矿井")
+eq(#ui.dungeonBrowser.results,1,"dungeon search finds the instance")
+eq(ui.dungeonBrowser.results[1].category,"dungeons","dungeon results come only from the dungeon category")
+ui.dungeonTabs["dungeons:raid"]:Click()
+ui.dungeonBrowser.search:SetText("")
+eq(#ui.dungeonBrowser.results>=4,true,"raid filter lists raids")
+for _,p in ipairs(ui.dungeonBrowser.results)do eq(p.service=="团队副本" or p.service=="副本入口",true,"raid filter only shows raids") end
+for _,c in ipairs(NS.Categories)do eq(c.id~="dungeons",true,"NPC page has no dungeon category") end
+-- Item lookup tab.
+ui.workspaceTabs.items:Click()
+eq(ui.workspace,"items","quest item tab opens")
+local qi=NS.ItemUI
+contains(qi.title.text,"物品查询","empty state explains the tab")
+qi.query:SetText("硬狼肉");qi.search:Click()
+local firstRow=qi.rows[1]
+eq(firstRow:IsVisible(),true,"item search lists matches")
+if firstRow.itemID then firstRow:Click() end
+eq(qi.start:IsVisible(),true,"opening an item exposes navigation")
+eq(qi.rows[1].pointID~=nil,true,"sources are selectable rows")
+contains(qi.detail.text,"任务：","item detail names the quests that need it")
+local beforeStart=routesStarted
+qi.start:Click()
+eq(NS.DB.activeID~=nil and NS.DB.activeID:match("^qitem:")~=nil,true,"source navigation uses a stable item-source ID")
+eq(NS.GetPoint(NS.DB.activeID)~=nil,true,"active item source survives reload resolution")
+NS.OpenItems("完全没有这个物品xyz")
+contains(qi.title.text,"没有找到","unknown item is reported")
+NS.OpenItems("林中的群狼")
+eq(qi.rows[1]:IsVisible(),true,"quest title lists its items")
 print("Navigator UI: "..checks.." behavior checks passed (simulated)")

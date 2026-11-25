@@ -87,6 +87,38 @@ local function cleanQuestRestore(entry)
     end
 end
 
+local routeFilters = { eligible = true, skillup = true, all = true }
+
+local function cleanRecordedNodes(raw)
+    local result, total = {}, 0
+    if type(raw) ~= "table" then return result end
+    for mapID, list in pairs(raw) do
+        local id = integer(mapID)
+        if id and id > 0 and type(list) == "table" then
+            local entries = {}
+            for _, item in ipairs(list) do
+                if #entries >= 300 or total >= 2000 then break end
+                if type(item) == "table" then
+                    local x, y = number(item.x), number(item.y)
+                    if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+                        local name = type(item.name) == "string" and #item.name > 0 and #item.name <= 80 and item.name or "未知矿脉"
+                        local req = integer(item.req) or 1
+                        entries[#entries + 1] = {
+                            x = math.floor(x * 10000 + 0.5) / 10000,
+                            y = math.floor(y * 10000 + 0.5) / 10000,
+                            name = name,
+                            req = math.min(500, req),
+                        }
+                        total = total + 1
+                    end
+                end
+            end
+            if #entries > 0 then result[id] = entries end
+        end
+    end
+    return result
+end
+
 function ns.NormalizeDB(raw)
     raw = type(raw) == "table" and raw or {}
     local sparkleSaved, sparkleOverrides = cleanSparkleSettings(raw.gatherSparkleCVars, raw.gatherSparkleOverrides)
@@ -109,6 +141,15 @@ function ns.NormalizeDB(raw)
         gatherX = clamp(raw.gatherX, -10000, 10000, 0),
         gatherY = clamp(raw.gatherY, -10000, 10000, 170),
         gatherScale = clamp(raw.gatherScale, 0.7, 1.3, 1),
+        routeActive = raw.routeActive == true,
+        routeFilter = routeFilters[raw.routeFilter] and raw.routeFilter or "eligible",
+        routePins = raw.routePins ~= false,
+        routePoint = anchors[raw.routePoint] and raw.routePoint or "CENTER",
+        routeRelativePoint = anchors[raw.routeRelativePoint] and raw.routeRelativePoint or "CENTER",
+        routeX = clamp(raw.routeX, -10000, 10000, 0),
+        routeY = clamp(raw.routeY, -10000, 10000, 96),
+        routeScale = clamp(raw.routeScale, 0.7, 1.3, 1),
+        gatherRecordedNodes = cleanRecordedNodes(raw.gatherRecordedNodes),
         scale = clamp(raw.scale, 0.65, 1.6, 1),
         windowWidth = math.floor(clamp(raw.windowWidth, ns.PanelSize.minWidth, ns.PanelSize.maxWidth, ns.PanelSize.defaultWidth) + 0.5),
         windowHeight = math.floor(clamp(raw.windowHeight, ns.PanelSize.minHeight, ns.PanelSize.maxHeight, ns.PanelSize.defaultHeight) + 0.5),

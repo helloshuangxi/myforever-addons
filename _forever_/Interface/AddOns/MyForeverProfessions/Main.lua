@@ -16,6 +16,7 @@ local function initialize()
     ns.CreateUI()
     if ns.CreateGatherAlerts then ns.CreateGatherAlerts() end
     if ns.CreateGatherSparkles then ns.CreateGatherSparkles() end
+    if ns.CreateGatherRouteHUD then ns.CreateGatherRouteHUD() end
     initialized = true
 end
 
@@ -51,6 +52,7 @@ function ns.Refresh(scan)
     if scan and ready then ns.ScanCurrentProfession() end
     ns.AttachRecommendations()
     if ns.RefreshGatherSparkles then ns.RefreshGatherSparkles() end
+    if ns.RefreshGatherRoute then ns.RefreshGatherRoute() end
     ns.RenderUI()
 end
 
@@ -126,6 +128,7 @@ SlashCmdList.MYFOREVERPROFESSIONS = function(message)
     elseif command == "hide" then ns.db.shown = false
     elseif command == "gather" and ns.GatherCommand then ns.GatherCommand(arg:lower()); return
     elseif command == "sparkle" and ns.SparkleCommand then ns.SparkleCommand(arg:lower()); return
+    elseif (command == "route" or command == "nav" or command == "巡矿") and ns.RouteCommand then ns.RouteCommand(arg); return
     elseif command == "lock" then ns.db.locked = not ns.db.locked
     elseif command == "scale" then
         local value = tonumber(arg)
@@ -139,7 +142,7 @@ SlashCmdList.MYFOREVERPROFESSIONS = function(message)
         ns.frame:ClearAllPoints()
         ns.frame:SetPoint("CENTER", UIParent, "CENTER", 300, 0)
     elseif command ~= "refresh" then
-        ns.Print("/myprof 显示 · hide 隐藏 · lock 锁定 · scale 1.2 缩放 · reset 复位 · refresh 刷新 · gather 采集提醒 · sparkle 矿草闪光")
+        ns.Print("/myprof 显示 · hide 隐藏 · lock 锁定 · scale 1.2 缩放 · reset 复位 · refresh 刷新 · gather 采集提醒 · sparkle 矿草闪光 · route 巡矿导航")
         return
     end
     ns.Refresh(true)

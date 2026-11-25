@@ -349,6 +349,139 @@ function NS.GetQuestReference(questID)
     end
     return result
 end
+
+-- Quest-item lookup. Only items named by a quest objective are indexed, with
+-- the quests needing them and the creatures/objects/vendors that supply them.
+local itemQuests, itemHaystack
+local itemSourceLabels = {drop="掉落", container="容器", vendor="商人"}
+local function BuildItemQuests()
+    itemQuests = {}
+    for questID, row in pairs(quests) do
+        for _, reference in ipairs(row[2]) do
+            local itemID = reference[1] == "item" and reference[2]
+            if itemID and items[itemID] then
+                local list = itemQuests[itemID]
+                if not list then list = {}; itemQuests[itemID] = list end
+                list[#list + 1] = questID
+            end
+        end
+    end
+    for _, list in pairs(itemQuests) do table.sort(list) end
+end
+
+local function ItemRecord(itemID)
+    local item = items[itemID]
+    local list = itemQuests[itemID]
+    if not item or not list then return nil end
+    local record = {id=itemID, name=item[1], english=item[2], quests={}, questCount=#list, sourceCount=#item[3]}
+    for index, questID in ipairs(list) do
+        if index > 12 then break end
+        record.quests[#record.quests + 1] = {id=questID, name=quests[questID][1]}
+    end
+    return record
+end
+
+-- Query by item name, English name, quest title or numeric item ID.
+function NS.SearchQuestItems(query, limit)
+    if not itemQuests then BuildItemQuests() end
+    query = type(query) == "string" and query:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if query == "" then return {} end
+    local result = {}
+    local numeric = tonumber(query)
+    if numeric and itemQuests[numeric] then result[1] = ItemRecord(numeric) end
+    if not itemHaystack then
+        itemHaystack = {}
+        for itemID, list in pairs(itemQuests) do
+            local parts = {items[itemID][1], items[itemID][2]}
+            for _, questID in ipairs(list) do parts[#parts + 1] = quests[questID][1] end
+            itemHaystack[itemID] = table.concat(parts, " "):lower()
+        end
+    end
+    local terms = {}
+    for term in query:gmatch("[^ ]+") do terms[#terms + 1] = term end
+    local matches = {}
+    for itemID, haystack in pairs(itemHaystack) do
+        if itemID ~= numeric then
+            local ok = true
+            for _, term in ipairs(terms) do
+                if not haystack:find(term, 1, true) then ok = false; break end
+            end
+            if ok then
+                local name, english = items[itemID][1]:lower(), items[itemID][2]:lower()
+                local rank = (name == query or english == query) and 0
+                    or (name:find(query, 1, true) or english:find(query, 1, true)) and 1 or 2
+                matches[#matches + 1] = {id=itemID, rank=rank}
+            end
+        end
+    end
+    table.sort(matches, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if #items[a.id][1] ~= #items[b.id][1] then return #items[a.id][1] < #items[b.id][1] end
+        return a.id < b.id
+    end)
+    for _, match in ipairs(matches) do
+        if #result >= (limit or 60) then break end
+        result[#result + 1] = ItemRecord(match.id)
+    end
+    return result
+end
+
+local function SourcePoints(itemID, source)
+    local kind, entityKind, entityID = source[1], source[2], source[3]
+    local entity = Entity(entityKind, entityID)
+    if not entity or not entity[3] or #entity[3] == 0 then return {} end
+    local byMap, order = {}, {}
+    for _, p in ipairs(entity[3]) do
+        local group = byMap[p[1]]
+        if not group then group = {sx=0, sy=0, list={}}; byMap[p[1]] = group; order[#order + 1] = p[1] end
+        group.sx, group.sy, group.list[#group.list + 1] = group.sx + p[2], group.sy + p[3], p
+    end
+    local points = {}
+    for _, mapID in ipairs(order) do
+        local group = byMap[mapID]
+        local mx, my, best, bestDistance = group.sx / #group.list, group.sy / #group.list
+        for _, p in ipairs(group.list) do
+            local d = (p[2] - mx) ^ 2 + (p[3] - my) ^ 2
+            if not best or d < bestDistance then best, bestDistance = p, d end
+        end
+        points[#points + 1] = {
+            id=string.format("qitem:%d:%s:%s:%d:%d", itemID, kind, entityKind, entityID, mapID),
+            name=entity[1], english=entity[2], mapID=mapID, x=best[2], y=best[3], zone=zones[mapID],
+            faction=factionNames[entity[4]] or "Neutral", category="questitems", source=SOURCE,
+            sourceKind=kind, sourceID=entityID, sourceEntity=entityKind, sourceLabel=itemSourceLabels[kind] or "来源",
+            itemID=itemID, itemName=items[itemID][1], spawnCount=#group.list, areaReference=true,
+            service=(itemSourceLabels[kind] or "来源") .. " · " .. items[itemID][1],
+            note="离线经典参考；" .. (itemSourceLabels[kind] or "来源") .. "不保证必定掉落、当前有货或可交互；坐标是该地图上的参考点（共 " .. #group.list .. " 个刷新点）。",
+        }
+    end
+    return points
+end
+
+function NS.GetQuestItemInfo(itemID)
+    itemID = tonumber(itemID)
+    if not itemID then return nil end
+    if not itemQuests then BuildItemQuests() end
+    local record = ItemRecord(itemID)
+    if not record then return nil end
+    record.sources = {}
+    for _, source in ipairs(items[itemID][3]) do
+        for _, point in ipairs(SourcePoints(itemID, source)) do record.sources[#record.sources + 1] = point end
+    end
+    return record
+end
+
+function NS.GetQuestItemPoint(id)
+    local item, kind, entityKind, entityID, mapID = tostring(id):match("^qitem:(%d+):(%a+):(%a+):(%d+):(%d+)$")
+    item, entityID, mapID = tonumber(item), tonumber(entityID), tonumber(mapID)
+    if not item or not items[item] then return nil end
+    for _, source in ipairs(items[item][3]) do
+        if source[1] == kind and source[2] == entityKind and source[3] == entityID then
+            for _, point in ipairs(SourcePoints(item, source)) do
+                if point.mapID == mapID then return point end
+            end
+        end
+    end
+end
 ''')
     target = BASE.parents[2] / "_forever_/Interface/AddOns/MyForeverNavigator/QuestData.lua"
     content = "".join(parts).encode()

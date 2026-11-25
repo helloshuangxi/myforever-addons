@@ -745,6 +745,24 @@ local function renderGatherState()
     gather.label:SetTextColor(C(color))
 end
 
+local function renderRouteState()
+    local btn = panel and panel.controls and panel.controls.route
+    if not btn then return end
+    local active = ns.GatherRoute and ns.GatherRoute.IsActive and ns.GatherRoute.IsActive() == true
+    local color = active and "accent" or "secondary"
+    local line
+    if active and ns.GatherRoute and ns.GatherRoute.GetState then
+        local st = ns.GatherRoute.GetState()
+        line = string.format("巡矿导航运行中：%s（%d 处 · %s）。",
+            st.mapName or "当前地图", st.total or 0, st.filterLabel or "可采")
+    else
+        line = "巡矿导航未开启。点击开始当前地图自动循环巡矿。"
+    end
+    btn.restColor, btn.stateLine = color, line
+    btn.stateR, btn.stateG, btn.stateB = C(color)
+    btn.label:SetTextColor(C(color))
+end
+
 function ns.RenderUI()
     if not panel or rendering then return end
     rendering = true
@@ -758,9 +776,11 @@ function ns.RenderUI()
     collapsedIcon:SetShown(visible and collapsed)
     lockButton.label:SetText(ns.db.locked and "解锁" or "锁定")
     renderGatherState()
+    renderRouteState()
     ns.SetScale(ns.db.scale or 1)
     applyWindowSize(ns.db.windowWidth or size.defaultWidth, ns.db.windowHeight or size.defaultHeight)
-    panel.drag:SetWidth(math.max(100, math.min(200, WIDTH - 172)))
+    local dragReserve = panel.controls and panel.controls.route and 210 or 172
+    panel.drag:SetWidth(math.max(96, math.min(200, WIDTH - dragReserve)))
     summary:SetWidth(WIDTH - 140)
     footer:SetWidth(WIDTH - 120)
     scroll:SetWidth(CONTENT_WIDTH)
@@ -980,6 +1000,12 @@ function ns.CreateUI()
         gather:SetPoint("TOPRIGHT", -125, -7)
         auxiliary(gather, "采集提醒", "点击调整提示的位置和大小。\n开关：/myprof gather on · off\n近距离矿草闪光：/myprof sparkle on · off")
         panel.controls.gather = gather
+    end
+    if ns.RouteCommand then
+        local routeBtn = button(panel, "巡矿", 39, function() ns.RouteCommand("toggle") end)
+        routeBtn:SetPoint("TOPRIGHT", ns.GatherCommand and -166 or -125, -7)
+        auxiliary(routeBtn, "巡矿路线自动导航", "点击开启或停止当前地图的自动循环巡矿箭头。\n不修改原生小地图，零闪烁；挖矿时自动记录新点。\n命令：/myprof route")
+        panel.controls.route = routeBtn
     end
     local open = button(panel, "打开技能书", 104, function(self)
         if self.professionID and ns.OpenProfession then ns.OpenProfession(self.professionID) end

@@ -138,6 +138,8 @@ function Notifications:Push(conversationId, message)
     if not self.canShow(conversationId, message) then return false end
     self.nextOrder = self.nextOrder + 1
     self.items[#self.items + 1] = { conversationId = conversationId, message = message, order = self.nextOrder }
+    -- Remember the newest popup even after it expires or is paged offscreen.
+    self.lastPushed = { conversationId = conversationId, message = message, order = self.nextOrder }
     return refresh(self, true)
 end
 
@@ -152,8 +154,20 @@ function Notifications:DismissConversation(conversationId)
 end
 
 function Notifications:DismissAll()
+    self.lastPushed = nil
     if not removeMatching(self, function() return true end) then return false end
     return refresh(self, true, 0)
+end
+
+-- Newest popup by arrival, regardless of priority ordering, paging or expiry.
+function Notifications:NewestConversation(exists)
+    local best
+    for _, item in ipairs(self.items) do
+        if (not exists or exists(item.conversationId)) and (not best or item.order > best.order) then best = item end
+    end
+    if best then return best.conversationId end
+    local last = self.lastPushed
+    if last and (not exists or exists(last.conversationId)) then return last.conversationId end
 end
 
 function Notifications:Scroll(delta)

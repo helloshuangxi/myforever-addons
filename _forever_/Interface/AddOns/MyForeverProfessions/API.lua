@@ -12,6 +12,10 @@ local definitions = {
 }
 local byID, order = {}, {}
 for i, definition in ipairs(definitions) do byID[definition[1]], order[definition[1]] = definition, i end
+-- Forever 1.60.1 secondary gathering skill line IDs; queried only when the
+-- classic skill line returns a public nil, normalized back to the classic ID.
+local fallbackSkillLines = { [182] = 2944, [186] = 2946, [393] = 2947 }
+local canonicalSkillLines = { [2944] = 182, [2946] = 186, [2947] = 393 }
 local sessionFresh, itemRequested = {}, {}
 
 function ns.SafeCall(fn, ...)
@@ -39,6 +43,7 @@ end
 function ns.ReadProfessions()
     local found, ready = {}, false
     local function add(id, name, icon, rank, maximum, modifier)
+        if canonicalSkillLines[id] then id = canonicalSkillLines[id] end
         if not positive(id) or not positive(maximum) or not number(rank) then return end
         local definition = byID[id]
         local info = call(C_Spell and C_Spell.GetSpellInfo, definition and definition[4])
@@ -64,7 +69,11 @@ function ns.ReadProfessions()
         for _, definition in ipairs(definitions) do
             local ok, skill = pcall(C_SkillInfo.GetSkillLineInfoByID, definition[1])
             if ok then ready = true end
-            if ok and type(skill) == "table" and not skill.isHeader then
+            if ok and skill == nil and not (issecretvalue and issecretvalue(skill)) and fallbackSkillLines[definition[1]] then
+                local ok2, skill2 = pcall(C_SkillInfo.GetSkillLineInfoByID, fallbackSkillLines[definition[1]])
+                if ok2 and not (issecretvalue and issecretvalue(skill2)) then skill = skill2 end
+            end
+            if ok and not (issecretvalue and issecretvalue(skill)) and type(skill) == "table" and not skill.isHeader then
                 local existing = found[definition[1]]
                 add(definition[1], skill.name, existing and existing.icon, skill.rank, skill.maxRank, skill.modifier)
             end

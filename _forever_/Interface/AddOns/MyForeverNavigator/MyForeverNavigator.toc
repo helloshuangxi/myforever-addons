@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: 我的无限 · |cffe8be75世界向导|r
-## Notes: 向我的无限客户端询问任务或目的地，按游戏内地点分段导航。/mynav
+## Notes: 半透明导航小地图、NPC/物品/副本查询与任务/多段路线导航。/mynav
 ## Author: Personal Addons
-## Version: 0.8.0
+## Version: 0.9.0
 ## OptionalDeps: Questie, QuestieDB
 ## SavedVariables: MyForeverStyleDB
 ## SavedVariablesPerCharacter: MyForeverNavigatorDB

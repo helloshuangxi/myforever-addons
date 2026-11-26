@@ -5,29 +5,30 @@
   "homepage": "https://afabiaoge.xyz/navigator/",
   "installation": "完整退出游戏，将 MyForeverNavigator 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
   "automatic_install": false,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "channel": "trial",
-  "published_at": "2026-11-22",
+  "published_at": "2026-11-26",
   "compatibility": {
     "product": "国服魔兽世界：无限",
     "client": "1.60.1",
     "interface": 16001
   },
   "changes": [
-    "新增「副本」页：列出原版五人与团队副本入口（奥达曼、斯坦索姆、厄运之槌等多入口分别列出，黑石山在灼热峡谷与燃烧平原各一个），可筛选、搜索并直接导航；命令 /mynav dungeon。",
-    "新增「物品」页：按物品名、物品链接、物品 ID 或任务名查询；任务物品显示需要它的任务，普通物品（需 Questie 与 QuestieDB 就绪）显示掉落、容器和商人来源，按直线距离排序并可开始导航；命令 /mynav item。",
-    "移除游戏内通过我的无限客户端向模型提问的功能（/mynav ask、问题码、答复粘贴、重载收发）。路线页保留本地地点查找与换乘，任务导航不受影响。"
+    "新增半透明区域导航小地图窗口（ZoneMap）：默认完整显示当前区域大地图与已探索图层，支持 16×16 实时玩家朝向箭头、鼠标穿透不挡转视角。",
+    "小地图自动标注当前区域的进行中任务目标与可交付任务（悬停查看详情、左键直接发起导航），并在激活单点或多段导航时实时绘制路线与终点标记。",
+    "小地图内置快捷搜索框（支持 NPC、物品、地名、副本入口、任务与坐标），支持滚轮和顶栏 -/+ 缩放视野（1.0x–4.0x）、右下角拖拽调整窗口大小、透明度调节与折叠成单行；主面板右上角新增「小地图」开关，并支持 Shift+左键点击「导」图标或 /mynav map [on|off|collapse|reset]。",
+    "改进世界地图导航路线绘制、多段中转与到达步骤推进，以及重载后的原生追踪所有权恢复与小地图任务导航点保持。"
   ],
   "validation": [
-    "导航全部 Lua 5.1 模拟检查通过：副本入口 26 点、离线任务物品与模拟 Questie 的普通物品搜索、来源点与重载后恢复导航、界面页签，以及移除客户端问路后的本地路线和任务导航回归；模拟不等同游戏实测。",
-    "副本入口坐标来自本机 QuestieDB 的 Forever 副本入口表，未在游戏里逐点核对。真实 Questie 物品库的数量、索引耗时、新页签显示与点击及物品来源导航均待游戏实测；来源不保证必定掉落或有货。",
-    "管理器侧的对应移除尚未编译或发布，旧版管理器可能仍显示「游戏问路」页，其结果不再被游戏插件读取。"
+    "23 个 Lua 5.1 文件语法检查与全部 22 组导航模拟测试通过（含小地图 83 项、界面 721 项、导航 256 项、路线 148 项、任务导航 7,083 项、副本与物品查询）；模拟测试不等同游戏实测。",
+    "插件管理器隔离安装、更新与备份恢复回归已验证 MyForeverNavigator-0.9.0-Trial.zip 可正常下载校验与安装。",
+    "跨设备分辨率下的小地图拖拽缩放、复杂区域图层拼接、战斗内交互与任务点实际站位仍建议在游戏中结合实际环境确认。"
   ],
-  "package_note": "插件源码、离线任务与副本入口资料、说明；无 WTF、SavedVariables、个人配置或日志。不再包含客户端问路回包文件。",
+  "package_note": "插件源码（含 ZoneMap.lua）、离线任务与副本入口资料、说明；无 WTF、SavedVariables、个人配置或日志。",
   "download": {
-    "url": "https://afabiaoge.xyz/downloads/MyForeverNavigator-0.8.0-Trial.zip",
-    "filename": "MyForeverNavigator-0.8.0-Trial.zip",
-    "size_bytes": 643359,
-    "sha256": "1e91ef18b7afd9b4bde8a67400848a034f2852a88ed0bd7d85493462038a2c88"
+    "url": "https://afabiaoge.xyz/downloads/MyForeverNavigator-0.9.0-Trial.zip",
+    "filename": "MyForeverNavigator-0.9.0-Trial.zip",
+    "size_bytes": 669533,
+    "sha256": "8d62f7815543334bd8f712938046a3885a39c5189d90accf892d626e844a0921"
   }
 }

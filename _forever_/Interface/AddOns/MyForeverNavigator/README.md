@@ -1,6 +1,6 @@
-# 我的无限 · 世界向导 0.7.1 试用版
+# 我的无限 · 世界向导 0.9.0 试用版
 
-更新日期：2026-11-18。
+更新日期：2026-11-26。
 
 适用国服 Forever 客户端 1.60.1（Interface 16001）。内置精选目录、任务参考和个人地点可独立使用；要扩展搜索 Questie 数据库里的 NPC，需要同时安装并启用适配 Forever 的 Questie 与 QuestieDB。本次接入核对版本为 Questie 12.8.0、QuestieDB 1.1.0（contract 4）。不要求安装 TomTom。
 

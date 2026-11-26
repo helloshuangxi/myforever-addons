@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-11-25T16:04:11.516817+00:00",
+  "checked_at": "2026-11-26T07:56:17.850470+00:00",
   "status": "passed",
   "files": [
     {
@@ -7,7 +7,7 @@
       "status": 200,
       "content_type": "text/html; charset=utf-8",
       "bytes": 11822,
-      "sha256": "6f5f07b949d3e2b50fe1eeadb71fc96387f55c1926046f2274b7e950aeb9ac18",
+      "sha256": "52a0f05dda51a0a51f881defa69f76963ded1dd632c8e18435bec83be386f2fd",
       "cache_control": "no-cache"
     },
     {
@@ -71,7 +71,7 @@
       "status": 200,
       "content_type": "text/xml; charset=utf-8",
       "bytes": 590,
-      "sha256": "6787b0d92bf70bd03b2bd86e20ddf3d33daaf7cd4709d7f0369d7dddd9b5991e",
+      "sha256": "c1bff8a16175adbd3fbc37d142fb95fd54775c83b2ffa71a721beea897d8507b",
       "cache_control": "no-cache"
     },
     {
@@ -483,6 +483,22 @@
       "cache_control": ""
     },
     {
+      "path": "/downloads/MyForeverNavigator-0.9.0-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 669533,
+      "sha256": "8d62f7815543334bd8f712938046a3885a39c5189d90accf892d626e844a0921",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverNavigator-0.9.0-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 101,
+      "sha256": "1a1722d96c83d3a7a70c139a12546843b63bbe73caf520c0ada71633e0e000b8",
+      "cache_control": ""
+    },
+    {
       "path": "/downloads/MyForeverNavigator-0.8.0-Trial.zip",
       "status": 200,
       "content_type": "application/zip",
@@ -758,24 +774,24 @@
       "path": "/navigator/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 31459,
-      "sha256": "48848edd9e173e48b5c8eb5b6b7ab0ca44a028650a697fb35dea6dfa08472376",
+      "bytes": 32316,
+      "sha256": "46e94b126e07c8f8288715157acf1f8cbb1a9a3051f6b99c59626bb768c5fa15",
       "cache_control": "no-cache"
     },
     {
       "path": "/navigator/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 2458,
-      "sha256": "4553ecf783e977c2009c6166f60ba1a1c730a6358ae325e3599342c4e630cefe",
+      "bytes": 2491,
+      "sha256": "b11bdc3412b98bd198004bae7007809b211e4ad593a62f9d1b9553dcb4d6e7de",
       "cache_control": "no-cache"
     },
     {
       "path": "/navigator/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 31277,
-      "sha256": "dfcce7a7843cc82ed4e6c1eb7773e4eea6c74f91293880db4020cf326ae1cc71",
+      "bytes": 33905,
+      "sha256": "135fc95caa08a47a20410a20360e9907a3e74d9caece90f9f0b185f678fed8b7",
       "cache_control": "no-cache"
     },
     {

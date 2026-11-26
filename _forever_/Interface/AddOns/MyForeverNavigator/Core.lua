@@ -1,5 +1,5 @@
 local _, NS = ...
-NS.VERSION = "0.8.0"
+NS.VERSION = "0.9.0"
 
 function NS.Number(value)
     return not (issecretvalue and issecretvalue(value)) and type(value) == "number"

@@ -67,6 +67,8 @@
     "downloads/MyForeverNavigator-0.5.0-Trial.zip.sha256": "ed35df2290765471f0542a95e13fef6b72091b67f5fbfab46016aec6dac831b9",
     "downloads/MyForeverNavigator-0.8.0-Trial.zip": "1e91ef18b7afd9b4bde8a67400848a034f2852a88ed0bd7d85493462038a2c88",
     "downloads/MyForeverNavigator-0.8.0-Trial.zip.sha256": "36c6dc1f45fe16cd58db99619b937243caef8c4e0e84cf28882cf055e0a4736a",
+    "downloads/MyForeverNavigator-0.9.0-Trial.zip": "8d62f7815543334bd8f712938046a3885a39c5189d90accf892d626e844a0921",
+    "downloads/MyForeverNavigator-0.9.0-Trial.zip.sha256": "1a1722d96c83d3a7a70c139a12546843b63bbe73caf520c0ada71633e0e000b8",
     "downloads/MyForeverProfessions-0.3.1-Trial.zip": "1c432f96bfcd20b79804b642e2446718eb4fee7cd484ec17f1f856d49c094fea",
     "downloads/MyForeverProfessions-0.3.1-Trial.zip.sha256": "436aa87255a0bcc2a8ccd305c3750bdc2f589633cfe4b07b0a48487095c18c5d",
     "downloads/MyForeverProfessions-0.4.0-Trial.zip": "a356e5367ce90711598cf0359a9433bcd2900d6e0bf1ec12ea5e1ff8aba6b645",
@@ -91,7 +93,7 @@
     "downloads/MyForeverTargets-0.1.46-Trial.zip.sha256": "28349372053ef50aeee0fc0bc56c08f50dae56bbe9d4a2fd9fc331025195e406",
     "downloads/MyForeverTargets-0.2.0-Trial.zip": "6a43ec0cf6df0c803b3054718a3e870c5b691f9fc7e03c4af324fede3886f60a",
     "downloads/MyForeverTargets-0.2.0-Trial.zip.sha256": "b7815b4625923cfefab146952e0f4b7c3bfd924bf61ff3f6f2310e4460a0b4c5",
-    "index.html": "6f5f07b949d3e2b50fe1eeadb71fc96387f55c1926046f2274b7e950aeb9ac18",
+    "index.html": "52a0f05dda51a0a51f881defa69f76963ded1dd632c8e18435bec83be386f2fd",
     "latest.json": "c2e28283f54d49c755a449896db91af4c863a9aebda823798ff19ec03e8e19fe",
     "manager/downloads/MyForeverManager-0.1.0-Trial-osx-arm64.zip": "d179648ea4e81ddbbd9d3faf65a6768ad7549b4f8f1da61894380d591ff5e8b5",
     "manager/downloads/MyForeverManager-0.1.0-Trial-osx-arm64.zip.sha256": "9e00ec97dc332e421e5202ff4f9091572a66ed66e0c6cc5eb4d9046df07a3a7a",
@@ -142,8 +144,8 @@
     "manager/updates/win-x64/MyForeverManagerApp-0.5.0-win-x64-full.nupkg": "6f414f0e40da5a825a65a7ab2aece516ef2f6dc39bdd0f05fdc031a0c989a811",
     "manager/updates/win-x64/MyForeverManagerApp-0.7.0-win-x64-full.nupkg": "988a35c9cda68bfc0b68ef0203cea5cff963ee6780fef63ebc45db7e3251fd5e",
     "manager/updates/win-x64/releases.win-x64.json": "65ef6aa07f7050ad5960fc8ce8562e60aeed60b08ef699baf5b8df2f00caf9aa",
-    "navigator/index.html": "48848edd9e173e48b5c8eb5b6b7ab0ca44a028650a697fb35dea6dfa08472376",
-    "navigator/latest.json": "4553ecf783e977c2009c6166f60ba1a1c730a6358ae325e3599342c4e630cefe",
+    "navigator/index.html": "46e94b126e07c8f8288715157acf1f8cbb1a9a3051f6b99c59626bb768c5fa15",
+    "navigator/latest.json": "b11bdc3412b98bd198004bae7007809b211e4ad593a62f9d1b9553dcb4d6e7de",
     "navigator/planner/catalog.json": "9103cdd306288908f9ffe91ceba8ea5aeaed582102cac6705546af4b4996c42a",
     "navigator/planner/index.html": "51b92a0a14c101503ba89cba4cbf771155b381e1b66fc5cc4e33d5afb780158e",
     "navigator/planner/intents.mjs": "6bc05299b9a8edfc2e5eb1c7761300ee2b1fd030bdc2e809f31c24220fc7873b",
@@ -156,7 +158,7 @@
     "navigator/planner/vendor/pfQuest-LICENSE.txt": "7ee3c5402cd719de230f3bbc59a6506a3b2b65981d0d793f143fa5b08f926510",
     "navigator/planner/vendor/qwen2-0.5b-q4f32.wasm": "e9e8485cdb34adba3afa3b01ea31d323a96fc95e2cf04535f5f5841336efbe94",
     "navigator/planner/vendor/web-llm-0.2.80.js": "ef77cc550c47c441f0243d7d173864548164814a9565c1a9a0b8b57f82167199",
-    "navigator/releases.json": "dfcce7a7843cc82ed4e6c1eb7773e4eea6c74f91293880db4020cf326ae1cc71",
+    "navigator/releases.json": "135fc95caa08a47a20410a20360e9907a3e74d9caece90f9f0b185f678fed8b7",
     "navigator/style.css": "564b8432ba96d57e8086fe7e9a82fbe287c658c3e3785271b6a47903f707c473",
     "portal.css": "7cb969922e362fc221324dfa6b2d486db1dcaa2a570d4876dfb96a4d054e169a",
     "portal.js": "93b32122e4c4698252e7dc93bdd544efd9dc07a9152d842d6625ef9b93cee3ab",
@@ -167,7 +169,7 @@
     "releases.json": "2857dd3006b7411c0509430481a2ad850fbcb3ebeb506137303a2ccbb0c80e30",
     "robots.txt": "9006338f610be6aeebfdaddd3495ce36cc07d06bc22ff6802e2d66f8bb87db7e",
     "script.js": "882da80ba28e0d729410b4f5cfa0505423f8ce0ea89a6ca25ab555bde73cc8a0",
-    "sitemap.xml": "6787b0d92bf70bd03b2bd86e20ddf3d33daaf7cd4709d7f0369d7dddd9b5991e",
+    "sitemap.xml": "c1bff8a16175adbd3fbc37d142fb95fd54775c83b2ffa71a721beea897d8507b",
     "style.css": "37eb702df8d1e9f1ae2c71cf339332f6652bdda0320ce41d4742f9ead81fece5",
     "targets/index.html": "a7133084eda8972b4edee30df93541eba7e4657f4c8be429a2242bd82360aaad",
     "targets/latest.json": "d83a2b79fdba63f633ec8a97894151025b2b30c15d29c606c210930f07be3015",
@@ -175,5 +177,5 @@
     "targets/style.css": "0104f34b369a327f81b4b5c3305349d5db4c18687fcd6b6ce784e4d2d4fb0680",
     "theme.css": "d52bb42ba301d193e34539ed3e4ac63599a9ae9185a3b20c5b4b0ff723115061"
   },
-  "release": "20261125T155912Z"
+  "release": "20261126T075449Z"
 }

@@ -1,8 +1,42 @@
 {
   "schema_version": 1,
   "name": "MyForeverNavigator",
-  "latest": "0.8.0",
+  "latest": "0.9.0",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverNavigator",
+      "display_name": "我的无限 · 世界向导",
+      "homepage": "https://afabiaoge.xyz/navigator/",
+      "installation": "完整退出游戏，将 MyForeverNavigator 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
+      "automatic_install": false,
+      "version": "0.9.0",
+      "channel": "trial",
+      "published_at": "2026-11-26",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "新增半透明区域导航小地图窗口（ZoneMap）：默认完整显示当前区域大地图与已探索图层，支持 16×16 实时玩家朝向箭头、鼠标穿透不挡转视角。",
+        "小地图自动标注当前区域的进行中任务目标与可交付任务（悬停查看详情、左键直接发起导航），并在激活单点或多段导航时实时绘制路线与终点标记。",
+        "小地图内置快捷搜索框（支持 NPC、物品、地名、副本入口、任务与坐标），支持滚轮和顶栏 -/+ 缩放视野（1.0x–4.0x）、右下角拖拽调整窗口大小、透明度调节与折叠成单行；主面板右上角新增「小地图」开关，并支持 Shift+左键点击「导」图标或 /mynav map [on|off|collapse|reset]。",
+        "改进世界地图导航路线绘制、多段中转与到达步骤推进，以及重载后的原生追踪所有权恢复与小地图任务导航点保持。"
+      ],
+      "validation": [
+        "23 个 Lua 5.1 文件语法检查与全部 22 组导航模拟测试通过（含小地图 83 项、界面 721 项、导航 256 项、路线 148 项、任务导航 7,083 项、副本与物品查询）；模拟测试不等同游戏实测。",
+        "插件管理器隔离安装、更新与备份恢复回归已验证 MyForeverNavigator-0.9.0-Trial.zip 可正常下载校验与安装。",
+        "跨设备分辨率下的小地图拖拽缩放、复杂区域图层拼接、战斗内交互与任务点实际站位仍建议在游戏中结合实际环境确认。"
+      ],
+      "package_note": "插件源码（含 ZoneMap.lua）、离线任务与副本入口资料、说明；无 WTF、SavedVariables、个人配置或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverNavigator-0.9.0-Trial.zip",
+        "filename": "MyForeverNavigator-0.9.0-Trial.zip",
+        "size_bytes": 669533,
+        "sha256": "8d62f7815543334bd8f712938046a3885a39c5189d90accf892d626e844a0921"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverNavigator",

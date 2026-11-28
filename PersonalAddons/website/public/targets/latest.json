@@ -5,30 +5,28 @@
   "homepage": "https://afabiaoge.xyz/targets/",
   "installation": "完整退出游戏，将 MyForeverTargets 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
   "automatic_install": false,
-  "version": "0.2.8",
+  "version": "0.2.9",
   "channel": "trial",
-  "published_at": "2026-11-26",
+  "published_at": "2026-11-28",
   "compatibility": {
     "product": "国服魔兽世界：无限",
     "client": "1.60.1",
     "interface": 16001
   },
   "changes": [
-    "新增附近友方玩家战斗普通技能悬停接管（玩家完整姓名守卫路径）：脱战确认身份后保留完整姓名、临时选中施法并恢复原目标，同时保留固定单位既有路径。",
-    "修正脱战普通技能兼容中的死亡保护逻辑：改为明确检查 @player 自身存活状态，不再因当前选中着一具怪物尸体而误拦截对自身或友方的施法。",
-    "新增副本受限敌方单位的原生姓名与血条只读显示通道，解决副本内怪物姓名/GUID 受限时面板完全空白的问题；保留 5/10/20 格布局与手动位置。",
-    "补充默认关闭的副本诊断工具（/mytargets unitmatch 与 /mytargets instanceactions）及扩展日志字段，不影响常规面板与既有设置。"
+    "统一公开分发元数据：将作者字段规范为 Hyder，补充 X-License: MIT 与包内完整 LICENSE.txt（第三方依赖库继续保留原许可说明）。",
+    "整理包内 README.md 为清晰公开版使用与合规说明，移除旧开发候选草稿措辞；运行时功能与 0.2.8 保持一致。"
   ],
   "validation": [
-    "29 个 Lua 5.1 文件语法检查与全部 30 组离线模拟回归（含界面 2,369 项、焦点循环 1,981 项、友方姓名守卫 716 项、副本显示 432 项、死亡保护与名称桥接 336 项）全部通过；模拟测试不等同游戏实测。",
-    "历史游戏日志已验证部分场景（0.2.2 实机 19 次友方选中/恢复与发送链、0.2.4 暴风城监狱受限姓名与血条初始显示无报错）；插件管理器隔离安装、更新与备份恢复回归已验证 0.2.8 安装包。",
+    "29 个 Lua 5.1 文件语法检查与全部 30 组离线模拟回归（覆盖界面、焦点循环、友方姓名守卫、副本只读显示、死亡保护与名称桥接）全部通过；模拟测试不等同游戏实测。",
+    "本次仅调整版本元数据、许可文件与公开说明，未改动 0.2.8 运行时逻辑；历史实机证据仍沿用 0.2.2 友方选人/恢复与 0.2.4 副本受限显示观察。",
     "0.2.8 的尸体原目标死亡保护修正、空原目标/友方原目标边界、更多技能组合及 Windows 客户端仍待游戏实测；战斗中任意同名怪自动 GUID 设焦点尚未解决，副本受限敌方格仍为只读显示。"
   ],
-  "package_note": "插件源码、内嵌共享样式、第三方库许可与公开说明/验证范围；无 WTF、SavedVariables、个人配置或日志。",
+  "package_note": "插件源码、内嵌共享样式、MIT 许可、第三方库许可与公开说明/验证范围；无 WTF、SavedVariables、个人配置或日志。",
   "download": {
-    "url": "https://afabiaoge.xyz/downloads/MyForeverTargets-0.2.8-Trial.zip",
-    "filename": "MyForeverTargets-0.2.8-Trial.zip",
-    "size_bytes": 241752,
-    "sha256": "102f49198a73fd72d399fb29925c04f9c3992444de7f34668be9b9f27ab2e915"
+    "url": "https://afabiaoge.xyz/downloads/MyForeverTargets-0.2.9-Trial.zip",
+    "filename": "MyForeverTargets-0.2.9-Trial.zip",
+    "size_bytes": 238862,
+    "sha256": "8870895ccb50a958e9c93f7735946562aec3e062db0a60f0eb073db674c9f904"
   }
 }

@@ -845,6 +845,14 @@ function NS.SetChannelRemindersEnabled(enabled)
     Changed()
 end
 
+local quickReplyKinds = { whisper = true, bnet = true, group = true, raid = true, guild = true, club = true }
+
+function NS.CanQuickReplyConversation(conversation)
+    if not Public(conversation) or type(conversation) ~= "table" then return false end
+    local kind = String(conversation.kind, 16)
+    return kind ~= nil and quickReplyKinds[kind] == true
+end
+
 function NS.CanNotifyConversation(conversation)
     return conversation and not conversation.muted and not conversation.channelCommunity
         and (conversation.kind ~= "channel" or NS.ChannelRemindersEnabled())

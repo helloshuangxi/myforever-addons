@@ -230,4 +230,20 @@ do
     clock:advance(60); check(not contains(manager,first) and not contains(manager,current.message),"pruned and expired items do not reappear")
 end
 
+-- Filtered newest-conversation lookup skips excluded conversations even after expiry.
+do
+    local clock,manager=scenario(4,nil,{whisper=60,guild=20,say=20,channel=20})
+    local allowed=function(id) return id~="say" and id~="channel" end
+    push(manager,"guild","公会消息"); clock:advance(1)
+    push(manager,"whisper","私聊消息"); clock:advance(1)
+    push(manager,"say","附近喊话"); clock:advance(1)
+    push(manager,"channel","综合消息")
+    check(manager:NewestConversation(allowed)=="whisper","active filtered newest skips later say and channel popups")
+    clock:advance(70)
+    check(#manager.items==0,"all test notifications expired")
+    check(manager:NewestConversation(allowed)=="whisper","expired filtered newest remembers last eligible popup even when say/channel arrived later")
+    manager:DismissAll()
+    check(manager:NewestConversation(allowed)==nil,"dismiss all clears expired fallback history too")
+end
+
 print("chat_notifications_test: "..checks.." checks passed")

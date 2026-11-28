@@ -12,7 +12,7 @@ toc = addon / "MyForeverTargets.toc"
 version = re.search(r"^## Version: ([0-9.]+)$", toc.read_text(), re.M).group(1)
 entries = [line.strip().replace("\\", "/") for line in toc.read_text().splitlines()
            if line.strip() and not line.lstrip().startswith("#")]
-files = ["MyForeverTargets.toc", *entries, "README.md", "Libs/SOURCES.md", "Libs/LibRangeCheck-3.0/LICENSE"]
+files = ["MyForeverTargets.toc", *entries, "LICENSE.txt", "README.md", "Libs/SOURCES.md", "Libs/LibRangeCheck-3.0/LICENSE"]
 payload = {}
 for name in files:
     path = PurePosixPath(name)

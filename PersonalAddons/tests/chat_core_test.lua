@@ -1208,4 +1208,19 @@ do
     NS.GetContactPresence=savedPresence
 end
 
+do
+    local db=NS.InitDB({})
+    local w=NS.OpenWhisper("快捷对象-一区")
+    eq(NS.CanQuickReplyConversation(w),true,"whisper allows quick reply")
+    eq(NS.CanQuickReplyConversation({kind="bnet"}),true,"Battle.net whisper allows quick reply")
+    eq(NS.CanQuickReplyConversation(db.conversations.group),true,"party allows quick reply")
+    eq(NS.CanQuickReplyConversation(db.conversations.raid),true,"raid allows quick reply")
+    eq(NS.CanQuickReplyConversation(db.conversations.guild),true,"guild allows quick reply")
+    eq(NS.CanQuickReplyConversation({kind="club"}),true,"community group allows quick reply")
+    eq(NS.CanQuickReplyConversation(db.conversations.say),false,"say/yell nearby conversation is excluded from quick reply")
+    eq(NS.CanQuickReplyConversation({kind="channel"}),false,"public channel conversation is excluded from quick reply")
+    eq(NS.CanQuickReplyConversation(nil),false,"nil conversation cannot quick reply")
+    eq(NS.CanQuickReplyConversation(secret),false,"secret conversation cannot quick reply")
+end
+
 print("chat_core_test: " .. checks .. " checks passed")

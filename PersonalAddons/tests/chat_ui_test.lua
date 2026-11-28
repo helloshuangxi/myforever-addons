@@ -92,12 +92,27 @@ function methods:SetEnabled(v) self.enabled=v end
 function methods:IsEnabled() return self.enabled end
 function methods:SetAlpha(v) self.alpha=v end
 function methods:SetScrollChild(child) self.child=child end
+function methods:UpdateScrollChildRect() self.scrollRectUpdated=(self.scrollRectUpdated or 0)+1 end
 function methods:GetVerticalScroll() return self.scroll or 0 end
 function methods:GetVerticalScrollRange() return math.max(0,(self.child and self.child:GetHeight() or 0)-self:GetHeight()) end
 function methods:SetVerticalScroll(n) self.scroll=n end
-function methods:SetFocus() self.focused=true end
-function methods:ClearFocus() self.focused=false end
+function methods:SetFocus()
+    local had=self.focused
+    self.focused=true
+    if not had and self.scripts.OnEditFocusGained then self.scripts.OnEditFocusGained(self) end
+end
+function methods:ClearFocus()
+    local had=self.focused
+    self.focused=false
+    if had and self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end
+end
 function methods:HasFocus() return self.focused end
+function methods:SetCursorPosition(pos) self.cursorPos=pos end
+function methods:GetCursorPosition() return self.cursorPos or 0 end
+function methods:SetBlinkSpeed(speed) self.blinkSpeed=speed end
+function methods:SetTextInsets(...) self.textInsets={...} end
+function methods:IsInIMECompositionMode() return self.imeComposition==true end
+function methods:SetColorTexture(...) self.colorTexture={...} end
 function methods:SetMinMaxValues(low,high) self.minValue,self.maxValue=low,high end
 function methods:SetValueStep(value) self.step=value end
 function methods:SetObeyStepOnDrag(value) self.obeyStep=value end
@@ -116,7 +131,7 @@ function methods:Hide()
     if old and self.scripts.OnHide then self.scripts.OnHide(self) end
 end
 function methods:SetShown(v) if v then self:Show() else self:Hide() end end
-local noop={"SetBackdrop","SetBackdropBorderColor","SetFont","SetJustifyH","SetJustifyV","SetFontObject","SetAutoFocus","SetTextInsets",
+local noop={"SetBackdrop","SetBackdropBorderColor","SetFont","SetJustifyH","SetJustifyV","SetFontObject","SetAutoFocus",
     "SetMaxLines","SetWordWrap","SetNonSpaceWrap","SetHyperlinksEnabled","RegisterForClicks","SetFrameStrata","SetClampedToScreen",
     "EnableMouse","EnableMouseWheel","SetMovable","SetResizable","SetResizeBounds","SetMaxLetters","SetMultiLine","SetMaxBytes",
     "SetCountInvisibleLetters","RegisterForDrag","StartMoving","StopMovingOrSizing","StartSizing","HighlightText","SetOwner","SetHyperlink"}
@@ -811,13 +826,20 @@ for index,case in ipairs({{"guild","CHAT_MSG_GUILD",20},{"group","CHAT_MSG_PARTY
     check(toast:IsShown() and toast.sender:GetText()=="发言家族 发言名字" and not toast.senderDetail and not toast.hint,
         "compact public/team bubble keeps sender visible without persistent detail or operation rows: "..case[1])
     toast.scripts.OnEnter(toast)
+    local expectedAction=case[2]=="CHAT_MSG_CHANNEL" and "左键查看" or "Ctrl+X"
     check(GameTooltip:IsOwned(toast) and GameTooltip:GetText():find("发言家族 发言名字",1,true)
-        and GameTooltip:GetText():find("32级 · 法师",1,true) and GameTooltip:GetText():find("Ctrl+X",1,true)
+        and GameTooltip:GetText():find("32级 · 法师",1,true) and GameTooltip:GetText():find(expectedAction,1,true)
         and GameTooltip:GetText():find("滚轮",1,true) and GameTooltip:GetText():find("右键",1,true),
         "notification hover preserves full sender profile and reply/paging/dismiss instructions: "..case[1])
     toast.scripts.OnLeave(toast)
     check(timers[#timers].delay==case[3],"category notification has its requested lifetime: "..case[1])
-    toast.scripts.OnClick(toast,"LeftButton"); ui.render(); expandReply()
+    toast.scripts.OnClick(toast,"LeftButton"); ui.render()
+    if case[2]=="CHAT_MSG_CHANNEL" then
+        check(panel:IsShown() and not ui.quickReply:IsShown() and NS.GetSelected().id=="channel:综合",
+            "clicking channel bubble opens main chat directly without quick reply")
+    else
+        expandReply()
+    end
     local row=ui.messageRows[#NS.GetSelected().messages]
     check(row.meta:GetText():find("发言家族 发言名字",1,true) and row.senderDetail:GetText():find("32级 · 法师",1,true),
         "history retains sender and level/class separately from content: "..case[1])
@@ -1167,22 +1189,21 @@ do
         ["channel-zone:1"]={kind="channel",target=joined[1][2],channelZoneID=1,
             messages={{id=9900,text="迁移中的发送",author="本人",outgoing=true,time=1}}},
     }})
-    ui.render(); NS.OpenQuickReply(legacyID)
-    local migrating=ui.quickReply
+    ui.render()
+    check(not NS.OpenQuickReply(legacyID) and not ui.quickReply:IsShown(),
+        "public channels are excluded from quick reply even before certification")
     local sendsBeforeMigration=#sent
-    migrating.editor.scripts.OnEnterPressed(migrating.editor)
-    check(not migrating.send.enabled and #sent==sendsBeforeMigration+1 and sent[#sent].target==joined[1][1],
-        "legacy compact channel attempt uses its verified slot and waits for native echo")
+    panel.editor.scripts.OnEnterPressed(panel.editor)
+    check(not panel.send.enabled and #sent==sendsBeforeMigration+1 and sent[#sent].target==joined[1][1],
+        "legacy channel attempt uses its verified slot and waits for native echo")
     C_ChatInfo.GetChannelInfoFromIdentifier=infoAPI; NS.SyncChannels(); ui.render()
-    check(not migrating:IsShown() and migrating.conversationId=="channel-zone:1"
-        and NS.db.conversations[migrating.conversationId].draft=="迁移中的发送",
-        "certified channel migration closes the old composer and retains its draft on the new identity")
-    migrating.editor.scripts.OnEnterPressed(migrating.editor)
-    check(#sent==sendsBeforeMigration+1,"pending migrated quick reply cannot be sent a second time")
-    NS.OpenQuickReply("channel-zone:1")
-    check(migrating.editor:GetText()=="迁移中的发送" and not migrating.send.enabled,
-        "reopened certified target retains pending state despite imported matching outgoing history")
-    expandReply()
+    check(NS.GetSelected().id=="channel-zone:1" and panel.editor:GetText()=="迁移中的发送"
+        and NS.db.conversations["channel-zone:1"].draft=="迁移中的发送" and not panel.send.enabled,
+        "certified channel migration preserves draft and pending state on the new identity")
+    panel.editor.scripts.OnEnterPressed(panel.editor)
+    check(#sent==sendsBeforeMigration+1,"pending migrated channel message cannot be sent a second time")
+    check(not NS.OpenQuickReply("channel-zone:1") and not ui.quickReply:IsShown(),
+        "certified public channel remains excluded from quick reply")
     expire(); ui.render()
     check(NS.GetSelected().id=="channel-zone:1" and panel.editor:GetText()=="迁移中的发送" and panel.send.enabled,
         "pending send timeout follows merged channel identity and retains its draft")
@@ -1983,6 +2004,94 @@ do
         "quick positioning never changes the launcher's stored location or the full chat window position")
     check(#sent==before and target.draft=="位置变化保留的草稿","placement, closing and reopening never send or discard the draft")
     NS.MinimizeUI(); NS.GetContactPresence=oldPresence; UIParent:SetSize(screenWidth,screenHeight)
+end
+
+-- Quick reply excludes say, yell and channel messages, and exposes a visible
+-- blinking cursor position and focus indicator inside the compact composer.
+do
+    NS.ClearNotifications(); NS.MinimizeUI(); expire()
+    NS.InitDB({shown=false,selectedId="say",channelRemindersEnabled=true})
+    local q=ui.quickReply
+    local before=#sent
+    check(not NS.OpenQuickReply("say") and not q:IsShown(),"say/yell nearby cannot open quick reply")
+    chat("CHAT_MSG_SAY","附近普通说话","路人甲",18001)
+    chat("CHAT_MSG_YELL","附近大喊","路人乙",18002)
+    chat("CHAT_MSG_CHANNEL","综合频道发言","路人丙",18003,"Player-C",1,"综合")
+    check(not NS.OpenQuickReply("channel:综合") and not q:IsShown(),"channel conversation cannot open quick reply")
+    NS.QuickReply()
+    check(not q:IsShown() and not panel:IsShown() and #sent==before,
+        "Ctrl+X does not open quick reply when only say, yell or channel messages exist")
+    check(not NS.ReplyRecent() and not q:IsShown(),"ReplyRecent does not fall back to say or channel")
+    -- Clicking a say/yell bubble opens main chat rather than quick reply.
+    local sayToast
+    for _,t in ipairs(ui.toasts) do if t:IsShown() and t.conversationId=="say" then sayToast=t; break end end
+    check(sayToast~=nil,"say/yell still produces its notification bubble")
+    sayToast.scripts.OnEnter(sayToast)
+    check(GameTooltip:GetText():find("左键查看",1,true) and not GameTooltip:GetText():find("Ctrl+X",1,true),
+        "say/yell bubble tooltip advertises left-click view rather than Ctrl+X quick reply")
+    sayToast.scripts.OnLeave(sayToast)
+    sayToast.scripts.OnClick(sayToast,"LeftButton"); ui.render()
+    check(panel:IsShown() and not q:IsShown() and NS.GetSelected().id=="say",
+        "clicking say/yell bubble opens main window to nearby instead of quick reply")
+    NS.MinimizeUI(); NS.ClearNotifications()
+
+    -- When eligible chat arrives before say/yell/channel, Ctrl+X skips the excluded ones.
+    chat("CHAT_MSG_GUILD","公会集合","公会伙伴",18010)
+    chat("CHAT_MSG_WHISPER","私聊一下","目标好友-家族",18011)
+    chat("CHAT_MSG_SAY","路过说话","路人丁",18012)
+    chat("CHAT_MSG_YELL","世界喊话","路人戊",18013)
+    chat("CHAT_MSG_CHANNEL","交易广告","商人己",18014,"Player-F",2,"交易")
+    NS.QuickReply()
+    check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
+        "Ctrl+X skips newer say, yell and channel popups and targets the newest whisper")
+    -- Even after all bubbles expire, Ctrl+X still skips say/yell/channel and finds the last eligible popup.
+    q:Hide(); expire()
+    NS.QuickReply()
+    check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
+        "expired popup fallback still skips say, yell and channel in favor of last eligible popup")
+    -- When selected is channel and lastWhisperId is cleared, ReplyRecent falls back to most recent eligible conversation.
+    q:Hide(); NS.ClearNotifications(); NS.db.lastWhisperId=nil; NS.Select("channel:交易")
+    check(NS.ReplyRecent() and q:IsShown() and q.conversationId~="say" and NS.db.conversations[q.conversationId].kind~="channel",
+        "ReplyRecent falls back to recent eligible conversation instead of selected channel")
+
+    -- Cursor position, blinking caret, focus highlight, and IME handling in quick reply.
+    q:Hide()
+    local target=NS.db.conversations["whisper:目标好友-家族"]
+    target.draft=""
+    check(q.editor.blinkSpeed==0.5,"quick reply editor sets explicit native cursor blink speed")
+    check(q.editor.textInsets and q.editor.textInsets[1]==0 and q.editor.textInsets[3]==0,
+        "quick reply multiline editor avoids conflicting text insets")
+    NS.OpenQuickReply(target.id)
+    check(q:IsShown() and q.editor:HasFocus() and q.editor:GetCursorPosition()==0
+        and q.editorScroll.scrollRectUpdated and q.editorScroll.scrollRectUpdated>0,
+        "opening empty quick reply focuses editor, places cursor at 0 and refreshes scroll child rect")
+    check(q.caret:IsShown() and q.focusLine:IsShown()
+        and q.caret.points.TOPLEFT.x==1 and q.caret.points.TOPLEFT.y==0,
+        "focused empty quick reply shows visible caret at start of line and focus underline")
+    q.scripts.OnUpdate(q,0.5)
+    check(not q.caret:IsShown(),"caret blinks off after 0.5 seconds")
+    q.scripts.OnUpdate(q,0.5)
+    check(q.caret:IsShown(),"caret blinks back on after another 0.5 seconds")
+    q.editor:SetText("你好世界")
+    q.editor.scripts.OnCursorChanged(q.editor,56,-18,1,16)
+    check(q.caret:IsShown() and q.caret.points.TOPLEFT.x==56 and q.caret.points.TOPLEFT.y==-18 and q.caret:GetHeight()==16,
+        "caret tracks OnCursorChanged coordinates and line height")
+    q.editor.imeComposition=true
+    q.editor.scripts.OnCursorChanged(q.editor,64,-18,1,16)
+    check(not q.caret:IsShown() and q.focusLine:IsShown(),"caret hides during IME composition while focus bar stays visible")
+    q.editor.imeComposition=false
+    q.editor.scripts.OnCursorChanged(q.editor,64,-18,1,16)
+    check(q.caret:IsShown(),"caret reappears after IME composition ends")
+    q.editor.scripts.OnEnterPressed(q.editor); nextFrame()
+    check(not q.editor:HasFocus() and not q.caret:IsShown() and not q.focusLine:IsShown(),
+        "releasing focus hides caret and focus underline")
+    ChatFrameUtil.OpenChat("")
+    check(q.editor:HasFocus() and q.editor:GetCursorPosition()==#q.editor:GetText()
+        and q.caret:IsShown() and q.focusLine:IsShown(),
+        "refocusing quick reply with Enter places cursor at end of draft and restores caret")
+    q:Hide()
+    check(not q.caret:IsShown() and not q.focusLine:IsShown(),"hiding quick reply hides caret and focus underline")
+    NS.SetChannelRemindersEnabled(false); NS.ClearNotifications(); NS.MinimizeUI()
 end
 
 print("chat_ui_test: "..checks.." checks passed")

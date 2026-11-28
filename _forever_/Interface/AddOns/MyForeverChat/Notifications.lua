@@ -138,8 +138,9 @@ function Notifications:Push(conversationId, message)
     if not self.canShow(conversationId, message) then return false end
     self.nextOrder = self.nextOrder + 1
     self.items[#self.items + 1] = { conversationId = conversationId, message = message, order = self.nextOrder }
-    -- Remember the newest popup even after it expires or is paged offscreen.
+    -- Remember the newest popup per conversation even after it expires or is paged offscreen.
     self.lastPushed = { conversationId = conversationId, message = message, order = self.nextOrder }
+    self.lastPushedById[conversationId] = self.nextOrder
     return refresh(self, true)
 end
 
@@ -155,6 +156,7 @@ end
 
 function Notifications:DismissAll()
     self.lastPushed = nil
+    self.lastPushedById = {}
     if not removeMatching(self, function() return true end) then return false end
     return refresh(self, true, 0)
 end
@@ -166,8 +168,13 @@ function Notifications:NewestConversation(exists)
         if (not exists or exists(item.conversationId)) and (not best or item.order > best.order) then best = item end
     end
     if best then return best.conversationId end
-    local last = self.lastPushed
-    if last and (not exists or exists(last.conversationId)) then return last.conversationId end
+    local bestId, bestOrder
+    for conversationId, order in pairs(self.lastPushedById) do
+        if (not exists or exists(conversationId)) and (not bestOrder or order > bestOrder) then
+            bestId, bestOrder = conversationId, order
+        end
+    end
+    return bestId
 end
 
 function Notifications:Scroll(delta)
@@ -194,6 +201,7 @@ function NS.CreateNotifications(options)
         visible = {},
         queued = {},
         timers = {},
+        lastPushedById = {},
         seen = setmetatable({}, { __mode = "k" }),
     }, Notifications)
 end

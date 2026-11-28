@@ -1392,15 +1392,66 @@ local function quickStatusState(conv)
     return "ready",nil,true
 end
 local refreshingQuick=false
+local quickCaretX,quickCaretY,quickCaretH,quickCaretElapsed,quickCaretVisible=1,0,nil,0,true
+local function canQuickReplyId(id)
+    if not NS.db or not public(id) or type(id)~="string" then return false end
+    local conv=NS.db.conversations[id]
+    if NS.CanQuickReplyConversation then return NS.CanQuickReplyConversation(conv) end
+    return conv~=nil and conv.kind~="say" and conv.kind~="channel"
+end
+local function syncQuickCaret(resetBlink)
+    if not quickReply or not quickReply.caret then return end
+    local focused=quickReply:IsShown() and quickReply.editor:HasFocus()
+    if quickReply.focusLine then
+        if quickReply.focusLine.SetColorTexture then quickReply.focusLine:SetColorTexture(unpack(C.green)) end
+        quickReply.focusLine:SetShown(focused)
+    end
+    local ime=quickReply.editor.IsInIMECompositionMode and quickReply.editor:IsInIMECompositionMode()
+    if not focused or ime then
+        quickReply.caret:Hide()
+        return
+    end
+    local size=options().fontSize
+    local color=readable(C.text,C.hover)
+    if quickReply.caret.SetColorTexture then quickReply.caret:SetColorTexture(unpack(color)) end
+    local empty=(quickReply.editor:GetText() or "")==""
+    local cx=empty and 1 or math.max(1,quickCaretX or 1)
+    local cy=empty and 0 or math.min(0,quickCaretY or 0)
+    local ch=(type(quickCaretH)=="number" and quickCaretH>0) and quickCaretH or (size+2)
+    quickReply.caret:SetSize(2,ch)
+    quickReply.caret:ClearAllPoints()
+    quickReply.caret:SetPoint("TOPLEFT",quickReply.editor,"TOPLEFT",cx,cy)
+    if resetBlink then quickCaretElapsed,quickCaretVisible=0,true end
+    quickReply.caret:SetShown(quickCaretVisible)
+end
+local function focusQuickEditor(moveToEnd)
+    if not quickReply or not quickReply:IsShown() then return end
+    if quickReply.editorScroll and quickReply.editorScroll.UpdateScrollChildRect then
+        quickReply.editorScroll:UpdateScrollChildRect()
+    end
+    quickReply.editor:SetFocus()
+    if moveToEnd and quickReply.editor.SetCursorPosition then
+        local content=quickReply.editor:GetText() or ""
+        quickReply.editor:SetCursorPosition(#content)
+    end
+    syncQuickCaret(true)
+end
 refreshQuickReply=function()
     if not quickReply or not quickReply:IsShown() or refreshingQuick then return end
     refreshingQuick=true
     local conv=NS.db.conversations[quickReply.conversationId]
-    if not conv or conv~=quickReply.conversation then quickReply:Hide(); refreshingQuick=false; return end
+    if not conv or conv~=quickReply.conversation or not canQuickReplyId(conv.id) then quickReply:Hide(); refreshingQuick=false; return end
     local size=options().fontSize
-    quickReply:SetHeight(136+2*math.max(0,size-14))
-    if quickReply.followLauncher then positionQuickReply(quickReply) end
-    quickReply.editor:SetHeight(size*2+10)
+    if quickReply.layoutFontSize~=size then
+        quickReply.layoutFontSize=size
+        quickCaretH=nil
+        quickReply:SetHeight(136+2*math.max(0,size-14))
+        quickReply.editor:SetHeight(size*2+10)
+        if quickReply.editorScroll and quickReply.editorScroll.UpdateScrollChildRect then
+            quickReply.editorScroll:UpdateScrollChildRect()
+        end
+        if quickReply.followLauncher then positionQuickReply(quickReply) end
+    end
     quickReply.title:SetText("回复 · "..conv.title)
     local latest
     for i=#conv.messages,1,-1 do
@@ -1422,6 +1473,7 @@ refreshQuickReply=function()
     quickReply.retry.label:SetText(failed and failed.failureKind=="timeout" and "允许重试" or "重新检查")
     local focused=quickReply.editor:HasFocus()
     shade(quickReply.surface,focused and C.hover or C.surface)
+    syncQuickCaret(false)
     local defaultHint=focused and "Enter 发送 · Esc 收起" or "Enter 输入 · Esc 收起"
     quickReply.status:SetWidth(retry and 190 or 282)
     quickReply.status:SetText((state=="unknown" and quickReply.feedback) or note or quickReply.feedback or defaultHint)
@@ -1461,16 +1513,30 @@ local function buildQuickReply()
         panel:Show(); render(); panel.editor:SetFocus()
     end); f.expand:SetPoint("TOPRIGHT",-34,-5)
     f.surface=box("Frame",f,C.surface,false); f.surface:SetPoint("TOPLEFT",8,-52); f.surface:SetPoint("BOTTOMRIGHT",-8,36)
-    f.editorScroll=CreateFrame("ScrollFrame",nil,f.surface); f.editorScroll:SetPoint("TOPLEFT",4,-4); f.editorScroll:SetPoint("BOTTOMRIGHT",-4,4)
+    f.focusLine=f.surface:CreateTexture(nil,"OVERLAY")
+    f.focusLine:SetPoint("BOTTOMLEFT",0,0); f.focusLine:SetPoint("BOTTOMRIGHT",0,0); f.focusLine:SetHeight(2)
+    if f.focusLine.SetColorTexture then f.focusLine:SetColorTexture(unpack(C.green)) else f.focusLine:SetTexture("Interface\\Buttons\\WHITE8X8") end
+    f.focusLine:Hide()
+    f.editorScroll=CreateFrame("ScrollFrame",nil,f.surface); f.editorScroll:SetPoint("TOPLEFT",8,-6); f.editorScroll:SetPoint("BOTTOMRIGHT",-8,6)
     f.editorScroll:EnableMouseWheel(true); f.editorScroll:SetScript("OnMouseWheel",wheel)
     f.editor=field(f.editorScroll,328,38); f.editor:SetMultiLine(true); f.editor:SetMaxBytes(NS.CHAT_DRAFT_BYTES)
+    f.editor:SetTextInsets(0,0,0,0)
+    if f.editor.SetBlinkSpeed then f.editor:SetBlinkSpeed(0.5) end
+    f.editor:SetPoint("TOPLEFT",f.editorScroll,"TOPLEFT",0,0)
     f.editor.chatFont=true; f.editor.focusSurface=f.surface; f.editor:SetCountInvisibleLetters(true); f.editorScroll:SetScrollChild(f.editor)
+    f.caret=f.editor:CreateTexture(nil,"OVERLAY",nil,7)
+    f.caret:SetSize(2,options().fontSize+2)
+    if f.caret.SetColorTexture then f.caret:SetColorTexture(unpack(readable(C.text,C.hover))) else f.caret:SetTexture("Interface\\Buttons\\WHITE8X8") end
+    f.caret:SetPoint("TOPLEFT",f.editor,"TOPLEFT",1,0)
+    f.caret:Hide()
     f.editor:SetScript("OnEditFocusGained",function(self)
         if self.focusSurface then shade(self.focusSurface,C.hover) end
+        syncQuickCaret(true)
         refreshQuickReply()
     end)
     f.editor:SetScript("OnEditFocusLost",function(self)
         if self.focusSurface then shade(self.focusSurface,C.surface) end
+        syncQuickCaret(false)
         refreshQuickReply()
     end)
     f.editor:SetScript("OnTextChanged",function(self)
@@ -1480,10 +1546,13 @@ local function buildQuickReply()
             conv.draft=self:GetText(); observeDraft(conv.id); f.feedback,f.feedbackGood=nil,nil
             if panel:IsShown() and displayedId==conv.id and panel.editor:GetText()~=conv.draft then panel.editor:SetText(conv.draft) end
         end
+        if (self:GetText() or "")=="" then quickCaretX,quickCaretY=1,0 end
+        syncQuickCaret(true)
         refreshQuickReply()
     end)
     local function releaseQuickFocus()
         f.editor:ClearFocus()
+        syncQuickCaret(false)
         refreshQuickReply()
     end
     local function sendQuick()
@@ -1501,7 +1570,13 @@ local function buildQuickReply()
     f.sendMessage=sendQuick
     f.editor:SetScript("OnEnterPressed",enterQuick)
     f.editor:SetScript("OnEscapePressed",function() f:Hide() end)
-    f.editor:SetScript("OnCursorChanged",function(_,x,y,w,h) followCursor(f.editorScroll,x,y,w,h) end)
+    f.editor:SetScript("OnCursorChanged",function(_,x,y,w,h)
+        followCursor(f.editorScroll,x,y,w,h)
+        if public(x) and type(x)=="number" and x==x then quickCaretX=x end
+        if public(y) and type(y)=="number" and y==y then quickCaretY=y end
+        if public(h) and type(h)=="number" and h==h and h>0 then quickCaretH=h end
+        syncQuickCaret(true)
+    end)
     local function focusQuick(_,mouseButton) if mouseButton=="LeftButton" then NS.FocusQuickReply() end end
     f.surface:EnableMouse(true); f.surface:SetScript("OnMouseDown",focusQuick)
     f.editorScroll:EnableMouse(true); f.editorScroll:SetScript("OnMouseDown",focusQuick)
@@ -1515,7 +1590,19 @@ local function buildQuickReply()
         updateComposer()
     end); f.retry:SetPoint("BOTTOMRIGHT",-66,6)
     f.status=text(f,10,C.muted); f.status:SetPoint("BOTTOMLEFT",10,8); f.status:SetWidth(282); f.status:SetHeight(24); f.status:SetMaxLines(2)
-    f:SetScript("OnHide",function() f.editor:ClearFocus() end)
+    f:SetScript("OnUpdate",function(_,dt)
+        if not f.editor:HasFocus() then
+            if f.caret and f.caret:IsShown() then f.caret:Hide() end
+            return
+        end
+        quickCaretElapsed=quickCaretElapsed+(type(dt)=="number" and dt or 0)
+        if quickCaretElapsed>=0.5 then
+            quickCaretElapsed=quickCaretElapsed%0.5
+            quickCaretVisible=not quickCaretVisible
+            syncQuickCaret(false)
+        end
+    end)
+    f:SetScript("OnHide",function() f.editor:ClearFocus(); syncQuickCaret(false) end)
     mfLayout("RegisterLayout",f,"聊天 · 快速回复",{
         -- Explicit /myui nudges and undo keep this opening's chosen position.
         -- They do not replace the legacy saved window or the launcher's data.
@@ -1528,17 +1615,19 @@ end
 function NS.IsQuickReplyOpen()
     return quickReply~=nil and quickReply:IsShown()
         and NS.db~=nil and NS.db.conversations[quickReply.conversationId]==quickReply.conversation
+        and canQuickReplyId(quickReply.conversationId)
 end
 function NS.FocusQuickReply()
     if not NS.IsQuickReplyOpen() then return false end
     if quickReply.feedbackGood then quickReply.feedback,quickReply.feedbackGood=nil,nil end
-    quickReply.editor:SetFocus()
+    focusQuickEditor(true)
     refreshQuickReply()
     return true
 end
 function NS.BlurQuickReply()
     if not quickReply then return false end
     quickReply.editor:ClearFocus()
+    syncQuickCaret(false)
     refreshQuickReply()
     return true
 end
@@ -1546,28 +1635,39 @@ function NS.CloseQuickReply()
     if quickReply then quickReply:Hide() end
 end
 function NS.OpenQuickReply(id)
-    if not panel or not quickReply or not public(id) or type(id)~="string" then return false end
+    if not panel or not quickReply or not canQuickReplyId(id) then return false end
     local conv=NS.db.conversations[id]
     if not conv then return false end
     panel:Hide()
     select(id)
     conv=NS.db.conversations[id]
-    if not conv then return false end
+    if not conv or not canQuickReplyId(id) then return false end
     quickReply.conversationId,quickReply.conversation=id,conv
     quickReply.feedback,quickReply.feedbackGood,quickReply.state=nil,nil,nil
+    local size=options().fontSize
+    quickReply.layoutFontSize=size
+    quickCaretX,quickCaretY,quickCaretH=1,0,nil
+    quickReply:SetHeight(136+2*math.max(0,size-14))
+    quickReply.editor:SetHeight(size*2+10)
+    quickReply.followLauncher=true
+    positionQuickReply(quickReply)
+    quickReply:Show()
     quickBinding=true; quickReply.editor:SetText(conv.draft or ""); quickBinding=false
     quickReply.editorScroll:SetVerticalScroll(0)
-    quickReply.followLauncher=true
-    quickReply:Show(); quickReply.editor:SetFocus(); refreshQuickReply()
+    focusQuickEditor(true)
+    refreshQuickReply()
     return true
 end
 local function showToastTooltip(widget)
     local message=widget.item and widget.item.message
     if not message then return end
     local details=senderDetails(message)
+    local actionHint=canQuickReplyId(widget.item.conversationId)
+        and "\nCtrl+X 回复 · 滚轮翻看 · 右键关闭"
+        or "\n左键查看 · 滚轮翻看 · 右键关闭"
     GameTooltip:SetOwner(widget,"ANCHOR_TOP")
     GameTooltip:SetText(widget.toastHeading.."\n"..message.author..(details~="" and "\n"..details or "")
-        .."\nCtrl+X 回复 · 滚轮翻看 · 右键关闭"
+        ..actionHint
         ..(widget.muteChannel:IsShown() and "\n屏蔽：仅关闭此频道的提醒" or ""))
     GameTooltip:Show()
 end
@@ -1593,8 +1693,10 @@ local function makeToast()
         local item=self.item
         if not item then return end
         if mouseButton=="RightButton" then notifications:Dismiss(item); return end
-        if NS.db.conversations[item.conversationId] then
+        if canQuickReplyId(item.conversationId) then
             NS.OpenQuickReply(item.conversationId)
+        elseif NS.db.conversations[item.conversationId] then
+            NS.CloseQuickReply(); select(item.conversationId); panel:Show(); render()
         else notifications:Dismiss(item) end
     end)
     f:SetScript("OnEnter",function(self) self:SetAlpha(0.90); showToastTooltip(self) end)
@@ -1739,9 +1841,24 @@ function NS.ToggleUI()
     end
 end
 function NS.ReplyRecent()
-    if not panel then return end
+    if not panel then return false end
     local id=NS.db.lastWhisperId
-    if not id or not NS.db.conversations[id] then local conv=current(); id=conv and conv.id end
+    if not canQuickReplyId(id) then
+        local conv=current()
+        id=conv and canQuickReplyId(conv.id) and conv.id or nil
+    end
+    if not id then
+        local best
+        for _,conv in pairs(NS.db.conversations) do
+            if canQuickReplyId(conv.id) and (conv.updated or 0)>0
+                and (not best or (conv.updated or 0)>(best.updated or 0)
+                    or ((conv.updated or 0)==(best.updated or 0) and conv.id<best.id)) then
+                best=conv
+            end
+        end
+        id=best and best.id or nil
+    end
+    if not id then return false end
     return NS.OpenQuickReply(id)
 end
 function NS.QuickReply()
@@ -1749,9 +1866,9 @@ function NS.QuickReply()
     if panel:IsShown() then NS.MinimizeUI(); return end
     if quickReply and quickReply:IsShown() then quickReply:Hide(); return end
     if notifications then notifications:Refresh() end
-    -- Always the most recently arrived popup (queued, offscreen or expired
-    -- included); mouse position and priority ordering do not matter.
-    local target=notifications and notifications:NewestConversation(function(id) return NS.db.conversations[id]~=nil end)
+    -- Always the most recently arrived quick-repliable popup (excluding say/yell/channel;
+    -- queued, offscreen or expired included). Mouse position and priority do not matter.
+    local target=notifications and notifications:NewestConversation(canQuickReplyId)
     if target then
         NS.OpenQuickReply(target)
     else

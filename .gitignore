@@ -82,6 +82,7 @@ id_ed25519*
 /PersonalAddons/work/coach-validation/
 /PersonalAddons/work/behavior-validation/*.json
 /PersonalAddons/work/*/manager-final/
+/PersonalAddons/work/*/manager-build/publish/
 /PersonalAddons/work/*-release-root/
 
 # Downloaded reference implementations are not our source. Keep our reports,

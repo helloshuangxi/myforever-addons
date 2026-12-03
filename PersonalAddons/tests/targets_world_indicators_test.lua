@@ -191,4 +191,39 @@ eq(focus:IsShown(),false,"hiding addon hides focus")
 NS.DB.shown=true;NS.UpdateWorldIndicators();NS.HideWorldIndicators()
 eq(focus:IsShown(),false,"leaving-world cleanup hides focus")
 eq(focus.plate,nil,"cleanup clears native anchor identity")
+
+-- Forever client party/raid friendly hover: GetNamePlateForUnit accepts only
+-- UnitTokenNamePlate (nameplateN / player) and native plates omit namePlateUnitToken.
+local partyPlate=frame("Frame","NativePartyPlate",UIParent)
+partyPlate.native=true;partyPlate.unitToken="nameplate3"
+partyPlate.GetUnit=function(self) return self.unitToken end
+local selfPlate=frame("Frame","NativeSelfPlate",UIParent)
+selfPlate.native=true;selfPlate.unitToken="player"
+selfPlate.GetUnit=function(self) return self.unitToken end
+units.nameplate3={guid="Player-party"}
+units.party1={guid="Player-party"}
+units.raid2={guid="Player-party"}
+units.player={guid="Player-self"}
+units.raid1={guid="Player-self"}
+plates.nameplate3=partyPlate
+plates.player=selfPlate
+NS.SetHoverUnit("party1","friendly")
+eq(NS.HoverIndicator:IsShown(),true,"party friendly unit resolves world hover arrow on Forever plate")
+eq(NS.HoverIndicator.point[2],partyPlate,"party hover anchors to teammate nameplate")
+partyPlate.unitToken=nil
+NS.SetHoverUnit("raid2","friendly")
+eq(NS.HoverIndicator:IsShown(),true,"raid friendly unit resolves fieldless native plate via reverse lookup")
+eq(NS.HoverIndicator.point[2],partyPlate,"raid hover anchors to teammate nameplate")
+partyPlate.unitToken=secret;NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),false,"secret Forever unitToken hides hover arrow")
+partyPlate.unitToken="nameplate2";NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),false,"contradictory Forever unitToken hides hover arrow")
+partyPlate.unitToken="nameplate3";NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),true,"restored matching Forever unitToken shows hover arrow")
+NS.SetHoverUnit("raid1","friendly")
+eq(NS.HoverIndicator:IsShown(),true,"raid self-slot resolves personal player nameplate when shown")
+eq(NS.HoverIndicator.point[2],selfPlate,"raid self hover anchors to personal nameplate")
+NS.HideHover()
+eq(nativeWrites,0,"party/raid hover checks never mutate native plates")
+eq(forbiddenActions,0,"party/raid hover checks never perform protected actions")
 print("Targets world-indicator simulated checks: "..checks.."; actual pixels and native world anchors remain in-game checks")

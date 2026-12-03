@@ -370,6 +370,33 @@ eq(NS.FindUnitNameplate("party1"),nil,"forbidden alias nameplate is ignored")
 matchingPlate.IsForbidden=function() return false end
 units.nameplate8.guid=secret
 eq(NS.FindUnitNameplate("party1"),nil,"secret alias GUID is never matched")
+units.nameplate8.guid="visible-friend"
+local foreverPlate={unitToken="nameplate8",GetUnit=function(self) return self.unitToken end,IsForbidden=function() return false end}
+C_NamePlate.GetNamePlates=function() return {foreverPlate} end
+eq(NS.FindUnitNameplate("party1"),foreverPlate,"group alias resolves Forever unitToken/GetUnit nameplate without namePlateUnitToken")
+foreverPlate.unitToken=nil
+C_NamePlate.GetNamePlates=function() return {} end
+C_NamePlate.GetNamePlateForUnit=function(unit) return unit=="nameplate8" and foreverPlate or nil end
+eq(NS.FindUnitNameplate("party1"),foreverPlate,"party alias resolves fieldless native plate through nameplateN reverse lookup")
+units.raid3=units.nameplate8
+eq(NS.FindUnitNameplate("raid3"),foreverPlate,"raid alias resolves fieldless native plate through nameplateN reverse lookup")
+foreverPlate.unitToken="nameplate1"
+add("nameplate1","other-unit",true,true,false)
+eq(NS.FindUnitNameplate("party1"),nil,"contradictory unitToken is rejected")
+foreverPlate.unitToken=secret
+eq(NS.FindUnitNameplate("party1"),nil,"secret unitToken fails closed")
+foreverPlate.unitToken=nil
+add("player","self-player",true,true,false)
+units.raid1=units.player
+local selfPlate={unitToken="player",GetUnit=function() return "player" end,IsForbidden=function() return false end}
+C_NamePlate.GetNamePlateForUnit=function(unit) return unit=="player" and selfPlate or nil end
+eq(NS.FindUnitNameplate("raid1"),selfPlate,"raid self-slot resolves personal nameplate via player token")
+local crowdedPlate={unitToken="nameplate42",GetUnit=function() return "nameplate42" end,IsForbidden=function() return false end}
+add("nameplate42","crowded-friend",true,true,false)
+C_NamePlate.GetNamePlates=function() return {selfPlate,crowdedPlate} end
+local discoveredTokens=NS.NameplateTokens()
+yes(includes(discoveredTokens,"nameplate42"),"Forever unitToken above 40 is discovered from GetNamePlates")
+eq(includes(discoveredTokens,"player"),false,"personal player nameplate is not injected into nameplateN token list")
 C_NamePlate.GetNamePlateForUnit,C_NamePlate.GetNamePlates=oldPlateLookup,oldPlateList
 
 -- Actionable aliases win GUID dedupe over readable-but-read-only nameplates.

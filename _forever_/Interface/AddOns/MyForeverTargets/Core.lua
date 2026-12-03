@@ -1,5 +1,5 @@
 local _, NS = ...
-NS.VERSION = "0.2.9"
+NS.VERSION = "0.3.0"
 -- This client read back 512x256 after the requested native expansion. Keep the
 -- incompatible trial unavailable until a separately verified implementation.
 NS.NativeTrialUnavailable = "native_size_clamped_512x256"
@@ -88,6 +88,8 @@ function NS.NormalizeDB(value)
         friendlyPosition=position(nil,120,friendlyDefault)
     end
     local tabs, limits = {raid=true,party=true,nearby=true}, {[5]=true,[10]=true,[20]=true}
+    local raidLimits, raidSorts = {[20]=true,[40]=true}, {group=true,role=true,roster=true}
+    local hpThresholds = {[0.25]=true,[0.35]=true,[0.50]=true}
     local backup
     local plateBackup={}
     if type(old.nameplateBackup)=="table" then
@@ -109,9 +111,33 @@ function NS.NormalizeDB(value)
             if not backup.modifiers[saved.bindingSet] then backup.modifiers[saved.bindingSet]=saved.key end
         end
     end
+    local learnedBuffs = {}
+    if type(old.learnedBuffs) == "table" then
+        local count = 0
+        for id, info in pairs(old.learnedBuffs) do
+            if count < 120 and NS.Number(id) and id > 0 and id % 1 == 0 and type(info) == "table"
+                and NS.Number(info.dur) and info.dur >= 2 and info.dur <= 7200 then
+                local cleanName = NS.Text(info.name)
+                local validIcon = (NS.Number(info.icon) or (NS.Public(info.icon) and type(info.icon) == "string" and info.icon ~= "")) and info.icon or nil
+                learnedBuffs[id] = { dur = info.dur, name = cleanName ~= "" and cleanName or nil, icon = validIcon }
+                count = count + 1
+            end
+        end
+    end
     return {version=1, friendlyTab=tabs[old.friendlyTab] and old.friendlyTab or "raid",
         nearbyLimit=limits[old.nearbyLimit] and old.nearbyLimit or 20,
         enemyLimit=limits[old.enemyLimit] and old.enemyLimit or 20,
+        raidLimit=raidLimits[old.raidLimit] and old.raidLimit or 20,
+        raidSort=raidSorts[old.raidSort] and old.raidSort or "group",
+        autoSwitchGroup=old.autoSwitchGroup ~= false,
+        rangeFade=old.rangeFade ~= false,
+        alertsEnabled=old.alertsEnabled ~= false,
+        lowHealthAlert=old.lowHealthAlert ~= false,
+        lowHealthThreshold=hpThresholds[old.lowHealthThreshold] and old.lowHealthThreshold or 0.35,
+        otAlert=old.otAlert ~= false,
+        dispelAlert=old.dispelAlert ~= false,
+        buffFadeAlert=old.buffFadeAlert ~= false,
+        learnedBuffs=learnedBuffs,
         shown=friendlyShown or enemyShown, friendlyShown=friendlyShown,enemyShown=enemyShown,
         launcherPosition=launcherPosition, locked=old.locked == true,
         scale=NS.Number(old.scale) and math.max(0.7,math.min(1.4,old.scale)) or 1,

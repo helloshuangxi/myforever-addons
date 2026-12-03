@@ -31,8 +31,8 @@
     <section class="hero" aria-labelledby="hero-title">
       <h1 id="hero-title">让聊天，<br>跟上冒险。</h1>
       <p class="lead">国服《魔兽世界：无限》的会话式聊天插件。好友私聊、社区群聊，一处接上。草稿独立，Ctrl+X 随手回复。</p>
-      <!-- release:hero-download:start --><a class="button" href="/downloads/MyForeverChat-0.10.5-Trial.zip" download>下载最新版 v0.10.5 试用版 <span aria-hidden="true">↗</span></a>
-      <p class="download-meta">2026-11-28 更新 · 130.8 KiB<br>适配 1.60.1 / Interface 16001</p><!-- release:hero-download:end -->
+      <!-- release:hero-download:start --><a class="button" href="/downloads/MyForeverChat-0.10.9-Trial.zip" download>下载最新版 v0.10.9 试用版 <span aria-hidden="true">↗</span></a>
+      <p class="download-meta">2026-12-03 更新 · 140.5 KiB<br>适配 1.60.1 / Interface 16001</p><!-- release:hero-download:end -->
       <a class="text-link" href="#install">第一次使用？从安装开始</a>
     </section>
     <section class="features" id="features" aria-labelledby="features-title">
@@ -44,7 +44,7 @@
       </article>
       <article class="feature">
         <h3>一个快捷键，接着聊</h3>
-        <p>窗口收起来，新消息会以独立泡泡出现在屏幕右下。Ctrl+X 直接打开最新私聊、队伍、团队、公会或社区群聊泡泡的快速回复（喊话、普通说话与公共频道不参与快速回复）；输入框聚焦时显示底部高亮条与闪烁光标，回车发送后自动释放焦点，小窗未关时再按回车重新聚焦接着聊。免打扰会话保持安静。</p>
+        <p>窗口收起来，新消息会以独立泡泡出现在屏幕右下。支持同时打开多个快速回复小窗并自动错开排列，同一会话不重复开窗（喊话、普通说话与公共频道不参与快速回复）；输入框聚焦时显示底部高亮条与闪烁光标，回车发送后自动释放焦点，再按回车激活上次聊天的窗口，按 Ctrl+C 按后进先出顺序逐个关闭窗口。免打扰会话保持安静。</p>
         <p>公会、公共频道与附近提醒保留 20 秒，私聊、社区群聊、小队与团队保留 60 秒。最多同时显示 4 条，小屏幕自动减少；滚轮或翻组按钮可查看仍有效的提醒。</p>
         <div class="key-feature"><kbd>Ctrl</kbd><span>+</span><kbd>X</kbd><p>收起不丢草稿，回来接着聊。</p></div>
       </article>
@@ -106,7 +106,7 @@
       <article><h3>先看状态，再开聊</h3><p>头像状态点和标题显示在线状态，正常在线时让聊天正文拥有更多空间。离线或未知时再显示明显提示。已知离线时禁用发送，仍可查看记录和编辑草稿；状态未知会明确提醒：打开会话不代表对方在线。</p><p>发送以游戏回显为确认，确认后才清空原草稿。私聊 8 秒未确认会保留文字并阻止连续回车；先点「允许重试」，再决定是否手动重发。游戏明确返回离线错误时，插件内直接提示，「重新检查」不会自动发送。</p></article>
       <article><h3>创建一个属于你们的群</h3><p>打开「群聊」，点「创建 / 加入」进入原生社区界面，创建《魔兽世界》社区或接受邀请。朋友加入后，选择同一个群与文字频道，就能在插件里聊天。</p><p>选中群后点「邀请朋友」，进入当前群，再点原生窗口右下角「邀请成员」，填写完整角色名或使用邀请链接；是否可邀请由社区权限决定。「原生社区」可查看成员与管理群。原生入口打开后插件会收起并保留草稿。近期历史从游戏读取并去重。群消息成功提交后清空输入框，同时保存本群上次提交的文字；可点「找回上次发送」取回，不覆盖新草稿、不自动重发。已提交不代表送达，请以实际群消息为准。</p></article>
       <article id="channel-reminders"><h3>一键关闭公共频道提醒</h3><p>新装或从旧版升级后，综合、交易、寻求组队和自定义公共频道默认静音。左侧栏底部的「频道提醒 · 关」显示当前状态。关闭总开关会收起正在显示和排队中的频道泡泡，隐藏频道未读数字，消息照常保存。私聊、角色社区群聊、公会、小队和团队继续按各自设置提醒。</p><p>需要接收公共频道消息时，点左下角「频道提醒」，在面板顶部点「开启频道提醒」。开启后按下方各频道的设置提醒，旧泡泡不会补弹。逐频道设置会保留，也可以在总开关关闭时提前调整。点击频道名称可查看该频道记录。</p><p>总开关开启后，也可在当前频道对话顶部点「屏蔽弹窗」，或直接在消息泡泡上点「屏蔽」。列表的展开与收起只控制显示。</p></article>
-      <article><h3>按 Ctrl+X 快速回来</h3><p>窗口打开时最小化；收起时打开最近一条私聊、小队、团队、公会或社区群聊泡泡的快速回复小窗（自动跳过喊话、普通说话与公共频道），没有泡泡则打开最近私聊；点击喊话、附近或频道提醒泡泡会直接打开主聊天窗口查看。</p><p>快速回复输入框聚焦时显示底部高亮条与闪烁光标位置，按回车输入完消息后自动失去焦点，不影响移动与放技能；小窗保持开启时下次再按回车即可重新聚焦到草稿末尾。macOS 也用 <strong>Ctrl</strong>，不是 Cmd；这是插件启用期间的临时覆盖，不改写游戏保存的按键配置。</p></article>
+      <article><h3>按 Ctrl+X 快速回来 · Ctrl+C 逐个关闭</h3><p>窗口打开时最小化；收起时打开最近一条私聊、小队、团队、公会或社区群聊泡泡的快速回复小窗（自动跳过喊话、普通说话与公共频道），支持同时打开多个快速回复小窗，同一会话不会重复开窗；点击喊话、附近或频道提醒泡泡会直接打开主聊天窗口查看。</p><p>快速回复输入框聚焦时显示底部高亮条与闪烁光标位置，按回车输入完消息后自动失去焦点，不影响移动与放技能；下次再按回车会自动激活上次聊天的窗口输入框并将光标定位到草稿末尾。按 <strong>Ctrl+C</strong> 按后进先出堆栈顺序关闭窗口（最后打开的快速回复最先关闭，复制消息弹窗内保留原生 Ctrl+C 复制）。主窗口不再强制置顶公会、小队、团队，所有会话均可按需自行置顶。macOS 也用 <strong>Ctrl</strong>，不是 Cmd；这是插件启用期间的临时覆盖，不改写游戏保存的按键配置。</p></article>
     </div>
     <div class="command-list"><h3>常用命令</h3><p>请在游戏原生聊天框输入。点击命令可复制。</p>
       <dl>
@@ -122,12 +122,16 @@
   </div>
 </section>
 <section class="updates page-section" id="updates" aria-labelledby="updates-title">
-  <div class="section-intro"><h2 id="updates-title">每次更新，都在这里</h2><!-- release:updates-summary:start --><p>当前最新为 v0.10.5 试用版。下载后按安装步骤替换插件文件，即可更新。</p><!-- release:updates-summary:end --></div>
+  <div class="section-intro"><h2 id="updates-title">每次更新，都在这里</h2><!-- release:updates-summary:start --><p>当前最新为 v0.10.9 试用版。下载后按安装步骤替换插件文件，即可更新。</p><!-- release:updates-summary:end --></div>
   <div class="release-layout">
-    <!-- release:latest:start --><article class="latest-release"><h3>v0.10.5</h3><p class="release-date">2026 年 11 月 28 日 · 最新试用版</p><ul><li>快速回复排除喊话、普通说话（附近）和公共频道消息：Ctrl+X、/wx reply 与快速回复入口仅面向私聊、战网私聊、小队、团队、公会和社区群聊；点击附近或频道提醒泡泡直接打开主聊天窗口查看。</li><li>修复快速回复输入框无光标位置的问题：打开与再聚焦时先完成布局再聚焦并定位光标到草稿末尾，移除输入/聚焦期间的重复重锚与多行内边距冲突，并增加跟随 OnCursorChanged 的闪烁光标与底部聚焦高亮条。</li></ul><a class="button button-light" href="/downloads/MyForeverChat-0.10.5-Trial.zip" download>下载最新版 v0.10.5 试用版 <span aria-hidden="true">↗</span></a><p class="package-meta">ZIP · 133,888 字节 · 插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。</p></article><!-- release:latest:end -->
-    <div class="release-detail"><h3>下载校验</h3><p>使用 SHA-256 可检查下载包是否完整。此安装包不含玩家的账号数据、聊天记录或个人设置。</p><!-- release:checksum:start --><div class="checksum"><span>SHA-256</span><code>1a016933485e4f55df245269b1960dd00238c020a0f1d7d754db588de6713a98</code></div><!-- release:checksum:end --><a class="text-link" href="/latest.json">查看版本信息 JSON</a><h3 class="validation-heading">当前验证范围</h3><!-- release:validation:start --><p>15 个 Lua 5.1 文件语法检查与 15 套聊天模拟检查（共 2,221 项断言）通过，覆盖喊话/普通说话/频道消息跳过（含泡泡过期后回退）、气泡左键直开主窗、光标位置定位与闪烁、失焦/输入法组合隐藏及字号切换；模拟检查不等同游戏实测。</p><p>本次没有操作或重载游戏客户端：快速回复在真实客户端中的光标显示、中文输入法组合态与消息收发仍需玩家进游戏验证。</p><p>真实社区收发与私聊投递仍需相应成员场景验证。</p><!-- release:validation:end --></div>
+    <!-- release:latest:start --><article class="latest-release"><h3>v0.10.9</h3><p class="release-date">2026 年 12 月 3 日 · 最新试用版</p><ul><li>新增本机微信式交易回执卡片（TradeLog.lua）：玩家间交易完成后，自动在对方私聊会话中记录一条仅存本机的「交易」摘要卡片（金额、物品与附魔明细），绝不发送聊天消息；如安装随身手册则同步记录本次旅途交易收支。</li><li>新增可选跨插件协作接口 MyForeverChatAPI（私聊直达、未读计数查询与交易记账），与「目标选择 0.3.0」联动支持脱战右键友方格直接弹出微信私聊与友方格未读提示点。</li></ul><a class="button button-light" href="/downloads/MyForeverChat-0.10.9-Trial.zip" download>下载最新版 v0.10.9 试用版 <span aria-hidden="true">↗</span></a><p class="package-meta">ZIP · 143,912 字节 · 插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。</p></article><!-- release:latest:end -->
+    <div class="release-detail"><h3>下载校验</h3><p>使用 SHA-256 可检查下载包是否完整。此安装包不含玩家的账号数据、聊天记录或个人设置。</p><!-- release:checksum:start --><div class="checksum"><span>SHA-256</span><code>e7b4a97da96deda85cf82bd9f9aa3005d7830f900f3171860a7c4118052f5652</code></div><!-- release:checksum:end --><a class="text-link" href="/latest.json">查看版本信息 JSON</a><h3 class="validation-heading">当前验证范围</h3><!-- release:validation:start --><p>16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,314 项断言，含新增交易回执与桥接 30 项）全部通过；模拟检查不等同游戏实测。</p><p>本次未在真实客户端执行玩家间交易实测：真实交易确认事件顺序、附魔槽位链接、多窗口未读联动及中文输入法仍需玩家进游戏验证。</p><p>真实社区收发与私聊投递仍需相应成员场景验证。</p><!-- release:validation:end --></div>
   </div>
   <div class="history"><h3>之前的版本</h3><!-- release:history:start -->
+  <details><summary><span>v0.10.8</span><span>2026-12-02</span></summary><p>修复多窗口聊天中对方明明在线却显示「对方离线」导致回车发不出消息的问题：不再因国服《无限》受限且不可刷新的最近队友（C_RecentAllies）过期离线缓存硬拦截发送。</p><p>新增会话级实时来信活跃判断：刚收到对方角色或战网私聊（含好友列表尚未刷新或战网隐身来信）时立即允许回车与点击发送；若好友随后真正下线或收到游戏原生离线提示仍会准确恢复离线拦截并保留草稿。</p><p>完善战网在线与队伍实时状态识别：同时检查战网主账号在线、全部游戏账号在线及小队/团队实时在线单位，并在登录及打开疑似离线小窗时主动刷新好友列表。</p></details>
+  <details><summary><span>v0.10.7</span><span>2026-11-30</span></summary><p>修正快捷回复（Ctrl+X）选中的会话不是最近弹窗的问题：在可见/排队泡泡与自然过期泡泡之间统一按最大到达序号选择，避免仍未过期的旧 60 秒泡泡盖过刚过期的较新 20 秒泡泡。</p><p>已有快速回复小窗打开时，Ctrl+X 同样统一检查可见与刚过期的最新未打开泡泡，不再因新弹窗过期而直接最小化已有小窗。</p><p>已打开查看的会话、用户右键关闭的泡泡与已免打扰的会话不再残留占用最近弹窗记录。</p></details>
+  <details><summary><span>v0.10.6</span><span>2026-11-30</span></summary><p>支持同时打开多个快速回复窗口并自动错开排布；同一会话再次打开时仅聚焦并置前原有小窗，不再重复创建第二个窗口。</p><p>回车键自动激活上次聊天的窗口输入框（覆盖多个快速回复窗口与主聊天窗口，若该窗口已关闭则顺延至上一个仍打开的聊天窗口）。</p><p>新增 Ctrl+C 按后进先出（LIFO）堆栈关闭窗口：最后打开的快速回复最先关闭，无快速回复时关闭弹窗或主窗口；复制消息弹窗内仍保留原生 Ctrl+C 复制。</p><p>修复小队消息过多时输入框无法回车发送的问题：提升输入区层级并裁切历史滚动区、减少频繁重排宽度、补充角色名-服务器回显识别、缩短非私聊等待超时并在修改草稿后立即解除阻塞，发送前清理意外换行符。</p><p>取消主窗口公会、小队、团队的强制固定置顶，改为由玩家按需自由置顶或取消置顶任意会话。</p></details>
+  <details><summary><span>v0.10.5</span><span>2026-11-28</span></summary><p>快速回复排除喊话、普通说话（附近）和公共频道消息：Ctrl+X、/wx reply 与快速回复入口仅面向私聊、战网私聊、小队、团队、公会和社区群聊；点击附近或频道提醒泡泡直接打开主聊天窗口查看。</p><p>修复快速回复输入框无光标位置的问题：打开与再聚焦时先完成布局再聚焦并定位光标到草稿末尾，移除输入/聚焦期间的重复重锚与多行内边距冲突，并增加跟随 OnCursorChanged 的闪烁光标与底部聚焦高亮条。</p></details>
   <details><summary><span>v0.10.4</span><span>2026-11-25</span></summary><p>快速回复窗口每次按回车完成输入后，输入框自动失去焦点，方便立即使用移动和技能按键，不再把后续操作键误打进草稿。</p><p>快速回复小窗保持打开且未聚焦期间，下次再按回车会自动让快速回复输入框重新获得焦点，并保留当前会话与草稿。</p><p>小窗打开但未聚焦时，按 / 输入斜线命令、原生回复快捷键与关闭小窗后的普通回车仍正常使用游戏原生聊天框。</p></details>
   <details><summary><span>v0.10.3</span><span>2026-11-22</span></summary><p>修正快速回复（Ctrl+X）：总是打开最后一个弹出泡泡所属的会话，不再被鼠标悬停的旧泡泡、翻到第二页或已过期的最新泡泡带偏；没有泡泡时仍回到最近私聊。</p><p>消息泡泡移到屏幕右下；快速回复小窗在当前「聊」图标旁展开，并限制在屏幕内，Esc 收起时保留草稿。</p><p>新增公共频道弹窗总开关：首次安装和从旧版升级默认关闭，频道记录仍可查看；公会、小队、团队、社区群聊和私聊提醒不受影响。</p></details>
   <details><summary><span>v0.10.0</span><span>2026-11-14</span></summary><p>统一星辉菜单、金色包角、选中光标、轻量动效与可关菜单音效；战斗面板和HUD保持克制。</p><p>/myui提供网格、参考线吸附、Alt自由放置、方向键微调、撤销、默认位置与受支持面板缩放；保留原有位置和设置。</p><p>聊天新增午夜主题作为新装默认，已有主题不迁移；关于与复制弹窗采用套件样式，保留正文优先的通知泡泡。</p></details>
@@ -195,10 +199,10 @@
 
 <section class="page-section" aria-label="微信式聊天星辉界面离线预览"><div class="section-intro"><h2>星辉统一界面</h2><p>统一窗口、金色包角、选中光标与布局模式。下图为离线布局模拟，非游戏截图；姓名和数值是示例。用户已进游戏确认本批界面并授权发布，专项功能实测范围见更新记录。</p></div><figure><a href="/assets/ui-20261114-chat.png" target="_blank" rel="noopener"><img src="/assets/ui-20261114-chat.png" alt="微信式聊天星辉界面离线模拟，非游戏截图" width="2752" height="1070" style="display:block;max-width:100%;height:auto;border-radius:16px" loading="lazy"></a><figcaption>离线界面预览 · 具体字形、窗口外提示条与游戏缩放以客户端为准。</figcaption></figure></section>
 </main>
-<footer class="site-footer"><a class="brand" href="/">我的无限<span>Hyder 的魔兽插件</span></a><p>为国服《魔兽世界：无限》制作的独立插件。<br>本网站与暴雪娱乐无隶属关系。</p><nav class="footer-links" aria-label="站点链接"><a href="/chat/">聊天</a><a href="/professions/">商业技能</a><a href="/navigator/">世界向导</a><a href="/targets/">目标选择</a><a href="/manager/">管理器</a><a href="/#community">建议楼</a><a href="/LICENSE.txt">MIT 许可证</a><a href="https://github.com/helloshuangxi/myforever-addons">GitHub 开源仓库</a></nav><!-- release:footer:start --><a href="#updates">v0.10.5 · 2026</a><!-- release:footer:end --></footer>
-<!-- release:download-dock:start --><a class="latest-download-dock" href="/downloads/MyForeverChat-0.10.5-Trial.zip" download aria-label="下载最新版 MyForeverChat v0.10.5 试用版，130.8 KiB">
+<footer class="site-footer"><a class="brand" href="/">我的无限<span>Hyder 的魔兽插件</span></a><p>为国服《魔兽世界：无限》制作的独立插件。<br>本网站与暴雪娱乐无隶属关系。</p><nav class="footer-links" aria-label="站点链接"><a href="/chat/">聊天</a><a href="/professions/">商业技能</a><a href="/navigator/">世界向导</a><a href="/targets/">目标选择</a><a href="/manager/">管理器</a><a href="/#community">建议楼</a><a href="/LICENSE.txt">MIT 许可证</a><a href="https://github.com/helloshuangxi/myforever-addons">GitHub 开源仓库</a></nav><!-- release:footer:start --><a href="#updates">v0.10.9 · 2026</a><!-- release:footer:end --></footer>
+<!-- release:download-dock:start --><a class="latest-download-dock" href="/downloads/MyForeverChat-0.10.9-Trial.zip" download aria-label="下载最新版 MyForeverChat v0.10.9 试用版，140.5 KiB">
   <span class="download-dock-title">下载最新版</span>
-  <span class="download-dock-meta">v0.10.5 试用版 · 130.8 KiB</span>
+  <span class="download-dock-meta">v0.10.9 试用版 · 140.5 KiB</span>
   <span class="download-dock-arrow" aria-hidden="true">↓</span>
 </a><!-- release:download-dock:end -->
 <dialog class="image-dialog" aria-label="放大查看插件截图"><button type="button" class="close-dialog" aria-label="关闭截图">关闭 ×</button><img alt=""><p class="dialog-caption"></p><a class="original-link" href="/assets/chat-overview.jpg" target="_blank" rel="noopener">打开原图</a></dialog>

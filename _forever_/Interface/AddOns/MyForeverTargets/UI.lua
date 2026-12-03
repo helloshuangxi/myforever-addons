@@ -14,7 +14,7 @@ local function C(name,alpha) return Style.Color(name,alpha) end
 -- Unit attributes and tooltips retain the real unit alias. Native mouseover
 -- identity is read back from the client rather than inferred from tile hover.
 -- Only the unprotected, UIParent-owned input shields change visibility in combat.
-local TILE_WIDTH, TILE_HEIGHT, GAP, PAD, COLUMNS = 76, 58, 1, 4, 5
+local TILE_WIDTH, TILE_HEIGHT, COMPACT_TILE_HEIGHT, GAP, PAD, COLUMNS = 76, 58, 38, 1, 4, 5
 local GRID_TOP = 28
 local function legacyBridge(side)
     return (side=="friendly" or side=="enemy") and NS.NativeMacroOnly==true
@@ -30,9 +30,13 @@ local function focusCycleStatus(row)
     local status=module and type(module.RowStatus)=="function" and NS.Read(module.RowStatus,row)
     return NS.Public(status) and type(status)=="string" and status~="" and status or nil
 end
-local function cellHeight(side)
+local function tileHeight(side, limit)
+    if side == "friendly" and (limit or 0) > 20 then return COMPACT_TILE_HEIGHT end
+    return TILE_HEIGHT
+end
+local function cellHeight(side, limit)
     local target=side=="enemy" and NS.EnemyTargetHover
-    return TILE_HEIGHT+(target and (target.GAP+target.HEIGHT) or 0)
+    return tileHeight(side, limit)+(target and (target.GAP+target.HEIGHT) or 0)
 end
 local WIDTH = PAD * 2 + TILE_WIDTH * COLUMNS + GAP * (COLUMNS - 1)
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -485,13 +489,15 @@ end
 
 local function panelSize(side,limit,columns)
     return PAD*2+TILE_WIDTH*columns+GAP*(columns-1),
-        GRID_TOP+math.ceil(limit/columns)*(cellHeight(side)+GAP)-GAP+PAD
+        GRID_TOP+math.ceil(limit/columns)*(cellHeight(side,limit)+GAP)-GAP+PAD
 end
 
 local function layoutLimit(side,section)
     if section.limit then return section.limit end
     if side=="enemy" then return NS.DB.enemyLimit or 20 end
-    return NS.DB.friendlyTab=="party" and 5 or NS.DB.friendlyTab=="raid" and 20 or NS.DB.nearbyLimit or 20
+    return NS.DB.friendlyTab=="party" and 5
+        or NS.DB.friendlyTab=="raid" and (NS.DB.raidLimit==40 and 40 or 20)
+        or NS.DB.nearbyLimit or 20
 end
 
 local function choosePanelPair(friendlyLimit,enemyLimit,requested,width,height)
@@ -640,10 +646,15 @@ local function refreshPanelLayouts()
                     end
                 end
             end
+            local activeLimit=layoutLimit(side,section)
+            local rowHeight=tileHeight(side,activeLimit)
+            local stepY=cellHeight(side,activeLimit)+GAP
             for i,row in ipairs(section.tiles) do
+                row:SetHeight(rowHeight)
+                row.compactRaid=side=="friendly" and rowHeight<TILE_HEIGHT
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT",PAD+((i-1)%layout.columns)*(TILE_WIDTH+GAP),
-                    -GRID_TOP-math.floor((i-1)/layout.columns)*(cellHeight(side)+GAP))
+                    -GRID_TOP-math.floor((i-1)/layout.columns)*stepY)
             end
             section.columns,section.layoutKey=layout.columns,key
             if resized then updateStack(side,layout.height>oldHeight) end
@@ -862,6 +873,9 @@ local function prepareFocusClick(row,button,down)
     local ctrl=NS.Read(IsControlKeyDown)
     local cycle=NS.FocusCycle
     local cycling=cycle and type(cycle.IsActive)=="function" and NS.Read(cycle.IsActive)==true
+    if row.side=="friendly" and not row.bridgeTarget and ctrl~=true and not cycling then
+        row.focusClickObservation=nil;return
+    end
     local unit=row.unit
     local compatible=NS.Public(unit) and type(unit)=="string"
         and (unit:match("^nameplate%d+$") or unit:match("^nameplate%d+target$"))
@@ -960,9 +974,10 @@ end
 function NS.SetupClickActions(row,menu)
     menu=menu or NS.MarkerMenu
     if not row or not menu or row.markController then return end
-    row:SetAttribute("*type2","focus")
+    local friendlyMain=row.side=="friendly" and not row.bridgeTarget
+    row:SetAttribute("*type2",friendlyMain and (ATTRIBUTE_NOOP or "attributeNoOp") or "focus")
     row:SetAttribute("*clickbutton2",nil)
-    -- Keep native OnClick intact; only Ctrl-right clicks reach the old palette.
+    -- Keep native OnClick intact; Ctrl-right clicks keep the combat-safe marking palette.
     local name=row:GetName()
     row.markController=CreateFrame("Button",name and name.."MarkController" or nil,row,"SecureHandlerClickTemplate")
     row.markController:SetSize(1,1)
@@ -976,6 +991,15 @@ function NS.SetupClickActions(row,menu)
     for _,modifier in ipairs({"ctrl-","alt-ctrl-","ctrl-shift-","alt-ctrl-shift-"}) do
         row:SetAttribute(modifier.."type2","click")
         row:SetAttribute(modifier.."clickbutton2",row.markController)
+    end
+    if friendlyMain then
+        row:HookScript("PostClick",function(self,button,down)
+            if button=="RightButton" and not down and NS.Read(IsControlKeyDown)~=true then
+                local cycle=NS.FocusCycle
+                if cycle and type(cycle.IsActive)=="function" and NS.Read(cycle.IsActive)==true then return end
+                if NS.SocialMenu and type(NS.SocialMenu.Open)=="function" then NS.SocialMenu.Open(self) end
+            end
+        end)
     end
     if type(SecureHandlerWrapScript)=="function" then
         SecureHandlerWrapScript(row,"PreClick",row,RESTORE_FOCUS_CLICK)
@@ -1188,7 +1212,7 @@ local function createTile(panel,side,index,menu)
     row.topline:SetHeight(1)
     row.topline:SetVertexColor(C("line"))
     row.nameText=text(row.labels,10)
-    row.nameText:SetPoint("TOPLEFT",10,-3)
+    row.nameText:SetPoint("TOPLEFT",side=="friendly" and 12 or 10,-3)
     row.nameText:SetPoint("TOPRIGHT",-10,-3)
     row.nameText:SetHeight(12)
     row.nameText:SetWordWrap(false)
@@ -1203,6 +1227,39 @@ local function createTile(panel,side,index,menu)
     row.statusText:SetPoint("TOPRIGHT",-4,-16)
     row.statusText:SetSize(24,8)
     row.statusText:SetJustifyH("RIGHT")
+    if side=="friendly" then
+        row.roleBadge=CreateFrame("Frame",nil,row.labels)
+        row.roleBadge:SetSize(10,10)
+        row.roleBadge:SetPoint("TOPLEFT",2,-2)
+        row.roleBadge:EnableMouse(false)
+        row.roleBadge.fill=row.roleBadge:CreateTexture(nil,"BACKGROUND")
+        row.roleBadge.fill:SetAllPoints(row.roleBadge)
+        row.roleBadge.fill:SetTexture(WHITE)
+        row.roleBadge.label=text(row.roleBadge,8,{1,1,1,1})
+        row.roleBadge.label:SetPoint("CENTER",0,0)
+        row.roleBadge:Hide()
+
+        row.leaderBadge=text(row.labels,8,{1,.86,.30,1})
+        row.leaderBadge:SetPoint("TOPLEFT",4,-16)
+        row.leaderBadge:SetSize(10,8)
+        row.leaderBadge:SetJustifyH("LEFT")
+        row.leaderBadge:Hide()
+
+        row.groupTag=text(row.labels,8,{0.70,0.75,0.82,1})
+        row.groupTag:SetPoint("TOPLEFT",4,-16)
+        row.groupTag:SetSize(10,8)
+        row.groupTag:SetJustifyH("LEFT")
+        row.groupTag:Hide()
+
+        row.readyBadge=CreateFrame("Frame",nil,row.labels,"BackdropTemplate")
+        row.readyBadge:SetSize(30,13)
+        row.readyBadge:SetPoint("CENTER",0,-4)
+        row.readyBadge:EnableMouse(false)
+        background(row.readyBadge,{0.04,0.06,0.08,0.92},{0.35,0.85,0.55,1})
+        row.readyBadge.label=text(row.readyBadge,9,{0.55,1,0.72,1})
+        row.readyBadge.label:SetPoint("CENTER",0,0)
+        row.readyBadge:Hide()
+    end
     if NS.Auras and type(NS.Auras.Create)=="function" then
         row.auras=NS.Auras.Create(row.labels,false)
 
@@ -1263,6 +1320,15 @@ local function createTile(panel,side,index,menu)
     row.castDot:SetSize(6,6)
     row.castDot:SetPoint("BOTTOMRIGHT",-6,6)
     row.castDot:Hide()
+    if side=="friendly" then
+        row.unreadDot=row.labels:CreateTexture(nil,"OVERLAY")
+        row.unreadDot:SetTexture(WHITE)
+        row.unreadDot:SetSize(6,6)
+        row.unreadDot:SetPoint("BOTTOMLEFT",6,6)
+        row.unreadDot:SetVertexColor(.42,.92,.62,1)
+        row.unreadDot:Hide()
+        if NS.Alerts and type(NS.Alerts.Attach)=="function" then NS.Alerts.Attach(row) end
+    end
     row.shield=inputShield(row)
     local function showUnitTooltip(self,data)
         local distance="距离未知"
@@ -1276,6 +1342,28 @@ local function createTile(panel,side,index,menu)
         local combatStatus,combatStatusKey=combatCastStatus(self)
         self.tooltipCombatStatus=combatStatusKey
         local lines={data.player and (data.className or "玩家") or "怪物",distance}
+        if self.side=="friendly" then
+            local meta={}
+            if data.role=="TANK" then meta[#meta+1]="职责：坦克"
+            elseif data.role=="HEALER" then meta[#meta+1]="职责：治疗"
+            elseif data.role=="DAMAGER" then meta[#meta+1]="职责：输出" end
+            if data.leader then meta[#meta+1]=NS.DB and NS.DB.friendlyTab=="raid" and "团长" or "队长"
+            elseif data.assistant then meta[#meta+1]="团队助理" end
+            if NS.Number(data.subgroup) then meta[#meta+1]="第"..data.subgroup.."小队" end
+            if #meta>0 then lines[#lines+1]=table.concat(meta," · ") end
+            if data.dead and data.incomingRes then lines[#lines+1]="复活状态：正在被复活" end
+            if data.readyStatus=="ready" then lines[#lines+1]="就位确认：已就绪"
+            elseif data.readyStatus=="notready" then lines[#lines+1]="就位确认：未就绪"
+            elseif data.readyStatus=="waiting" then lines[#lines+1]="就位确认：等待回应" end
+            local unread=NS.SocialMenu and NS.SocialMenu.UnreadCount and NS.SocialMenu.UnreadCount(data.targetName or data.name) or 0
+            if unread>0 and self.unit~="player" and NS.Read(UnitIsUnit,self.unit,"player")~=true then
+                lines[#lines+1]="微信式聊天：有 "..unread.." 条未读私聊（右键快速回复）"
+            end
+            local alertLines=NS.Alerts and type(NS.Alerts.TooltipLines)=="function" and NS.Alerts.TooltipLines(self)
+            if alertLines then
+                for _,alertLine in ipairs(alertLines) do lines[#lines+1]=alertLine end
+            end
+        end
         lines[#lines+1]="主格上排为本人施加的增益，下排为本人施加的减益及友方本人可驱散的减益；黄点为可驱散，效果过多时用滚轮浏览。"
         if self.side=="enemy" then
             readEnemyTarget(self)
@@ -1288,7 +1376,8 @@ local function createTile(panel,side,index,menu)
         if self.tooltipQuest then
             lines[#lines+1]="任务目标" .. (data.questTitle and data.questTitle ~= "" and (" · " .. data.questTitle) or "")
         end
-        lines[#lines+1]="左键选中 · 右键设为焦点 · Ctrl+右键打标记"
+        lines[#lines+1]=self.side=="friendly" and "左键选中 · 右键菜单（私聊／交易／焦点／标记等） · Ctrl+右键快速标记"
+            or "左键选中 · 右键设为焦点 · Ctrl+右键打标记"
         lines[#lines+1]="红框为当前目标，黄框为焦点。"
         if self.unit and self.unit:match("^nameplate%d+$") then
             lines[#lines+1]="附近目标的右键焦点兼容仅脱战：短暂选中后设焦点，再按进度恢复原目标。"
@@ -1430,6 +1519,12 @@ local function makePanel(side,menu)
         if p.dragging then proxy:StopMovingOrSizing() end
         proxy:Hide()
         p.dragging=false
+        if side=="friendly" and NS.RaidTools and type(NS.RaidTools.HideDrawer)=="function" then
+            NS.RaidTools.HideDrawer()
+        end
+        if side=="friendly" and NS.SocialMenu and type(NS.SocialMenu.Close)=="function" then
+            NS.SocialMenu.Close()
+        end
         hideTooltip()
     end)
     local drag=CreateFrame("Frame",nil,p)
@@ -1529,9 +1624,19 @@ local function makePanel(side,menu)
             b:SetPoint("TOPLEFT",34+(i-1)*30,-3)
             b.mode=mode;section.tabs[mode]=b
             b.tipTitle=label
-            b.tipLines={mode=="raid" and "团队玩家，固定20格。" or mode=="party" and
+            b.tipLines={mode=="raid" and "团队玩家，可选20格或40格紧凑视图（点“团”切换）。" or mode=="party" and
                 "自己与小队玩家，固定5格。" or "附近可见玩家，可选5／10／20格；按距离排序。"}
         end
+        section.raidTools=button(p,"团",26,function(self)
+            if NS.RaidTools and type(NS.RaidTools.ToggleDrawer)=="function" then
+                NS.RaidTools.ToggleDrawer(self)
+                if NS.RefreshControls and not NS.InCombat() then NS.RefreshControls() end
+            end
+        end)
+        section.raidTools:SetPoint("TOPRIGHT",-(PAD+92),-3)
+        section.raidTools.tipTitle="团队助手工具"
+        section.raidTools.tipLines={"打开／收起团队工具抽屉：就位确认、开怪倒计时、队伍巡检。",
+            "可切换 20／40 人团队模式、按小队／职责排序、进组自动切页与超距变暗。"}
     end
     for i,n in ipairs({5,10,20}) do
         local limit=n
@@ -1595,9 +1700,11 @@ local function makePanel(side,menu)
             "附近玩家和敌方目标可在脱战时准备支持的原技能键；战斗中仅沿用战前名称和动作，新目标或不支持的技能不能临时接入。",
             "同名或唯一性未知的怪物不准备；未发现的重名和战斗中的GUID无法精确保证。具体准备状态见目标浮层；小队／团队仍使用原生悬停。"}
     end
-    for i=1,20 do
+    local poolSize=side=="friendly" and 40 or 20
+    for i=1,poolSize do
         local row=createTile(p,side,i,menu)
-        row:SetPoint("TOPLEFT",PAD+((i-1)%COLUMNS)*(TILE_WIDTH+GAP),-GRID_TOP-math.floor((i-1)/COLUMNS)*(cellHeight(side)+GAP))
+        row:SetPoint("TOPLEFT",PAD+((i-1)%COLUMNS)*(TILE_WIDTH+GAP),-GRID_TOP-math.floor((i-1)/COLUMNS)*(cellHeight(side,20)+GAP))
+        if i>20 then row:Hide() end
         section.tiles[i]=row
     end
     return section
@@ -1637,9 +1744,13 @@ function NS.RefreshControls()
         local nearby=side ~= "friendly" or NS.DB.friendlyTab == "nearby"
         for n,b in pairs(section.limits) do
             b:SetEnabled(nearby)
-            local capacity=side=="enemy" and NS.DB.enemyLimit or NS.DB.friendlyTab=="raid" and 20
+            local capacity=side=="enemy" and NS.DB.enemyLimit or NS.DB.friendlyTab=="raid" and (NS.DB.raidLimit==40 and 40 or 20)
                 or NS.DB.friendlyTab=="party" and 5 or NS.DB.nearbyLimit
             active(b,n==capacity)
+        end
+        if section.raidTools then
+            local drawerOpen=NS.RaidTools and NS.RaidTools.drawer and NS.RaidTools.drawer:IsShown()
+            active(section.raidTools,drawerOpen or (NS.DB.friendlyTab=="raid" and NS.DB.raidLimit==40))
         end
         if legacyBridge(side) then
             section.mouseover.label:SetText("施法")
@@ -1710,6 +1821,9 @@ function NS.BindTiles(side,tokens,limit)
             row:SetAttribute("*macrotext1",nil)
         end
         shown(row,i <= limit)
+        if side=="friendly" and NS.Alerts and type(NS.Alerts.Bind)=="function" then
+            NS.Alerts.Bind(row,i <= limit and row.unit or nil)
+        end
         if NS.CombatHover then NS.CombatHover.BindRow(row) end
         if side=="enemy" and NS.EnemyTargetHover then NS.EnemyTargetHover.Bind(row) end
         if i > limit or not NS.IsPanelShown(side) then row.shield:Hide() end
@@ -1802,6 +1916,130 @@ local function renderRestrictedEnemy(row,entry,display,index,visible)
     return row.restrictedRendered,nameError
 end
 
+local function applyRangeFade(row,unit,data)
+    if row.side~="friendly" then return end
+    if not data or (NS.DB and NS.DB.rangeFade==false) or data.dead or data.offline
+        or unit=="player" or NS.Read(UnitIsUnit,unit,"player")==true then
+        row:SetAlpha(1)
+        row.outOfRange=false
+        return
+    end
+    if type(UnitInRange)=="function" then
+        local ok,inRange,checked=pcall(UnitInRange,unit)
+        if ok and NS.Public(checked) and checked==true then
+            if NS.Public(inRange) and type(inRange)=="boolean" then
+                row:SetAlpha(inRange and 1 or .48)
+                row.outOfRange=not inRange
+                return
+            elseif type(row.SetAlphaFromBoolean)=="function" then
+                -- Midnight/Forever secret-boolean sink: dims in C++ without Lua branching.
+                local sinkOK=pcall(row.SetAlphaFromBoolean,row,inRange,1,.48)
+                if sinkOK then
+                    row.outOfRange=nil
+                    return
+                end
+            end
+        end
+    end
+    local range=NS.MeasureDistance and NS.MeasureDistance(unit)
+    if type(range)=="table" and NS.Number(range.min) and NS.Number(range.max) then
+        if range.min>40 then
+            row:SetAlpha(.48)
+            row.outOfRange=true
+            return
+        elseif range.max<=40 then
+            row:SetAlpha(1)
+            row.outOfRange=false
+            return
+        end
+    end
+    row:SetAlpha(1)
+    row.outOfRange=false
+end
+
+local function refreshFriendlyBadges(row,data,selected)
+    if row.side~="friendly" then return end
+    if not data then
+        if row.roleBadge then row.roleBadge:Hide() end
+        if row.leaderBadge then row.leaderBadge:Hide() end
+        if row.groupTag then row.groupTag:Hide() end
+        if row.readyBadge then row.readyBadge:Hide() end
+        if row.unreadDot then row.unreadDot:Hide() end
+        return
+    end
+    if row.roleBadge then
+        if data.role=="TANK" then
+            row.roleBadge.fill:SetVertexColor(.16,.28,.44,.95)
+            row.roleBadge.label:SetTextColor(.72,.88,1,1)
+            row.roleBadge.label:SetText("坦")
+            row.roleBadge:Show()
+        elseif data.role=="HEALER" then
+            row.roleBadge.fill:SetVertexColor(.10,.34,.24,.95)
+            row.roleBadge.label:SetTextColor(.58,.98,.74,1)
+            row.roleBadge.label:SetText("治")
+            row.roleBadge:Show()
+        else
+            row.roleBadge:Hide()
+        end
+    end
+    local metaX=selected and 27 or 4
+    if row.leaderBadge then
+        if data.leader then
+            row.leaderBadge:ClearAllPoints()
+            row.leaderBadge:SetPoint("TOPLEFT",metaX,-16)
+            row.leaderBadge:SetTextColor(1,.86,.30,1)
+            row.leaderBadge:SetText("长")
+            row.leaderBadge:Show()
+            metaX=metaX+10
+        elseif data.assistant then
+            row.leaderBadge:ClearAllPoints()
+            row.leaderBadge:SetPoint("TOPLEFT",metaX,-16)
+            row.leaderBadge:SetTextColor(.76,.82,.90,1)
+            row.leaderBadge:SetText("助")
+            row.leaderBadge:Show()
+            metaX=metaX+10
+        else
+            row.leaderBadge:Hide()
+        end
+    end
+    if row.groupTag then
+        if NS.DB and NS.DB.friendlyTab=="raid" and NS.Number(data.subgroup) then
+            row.groupTag:ClearAllPoints()
+            row.groupTag:SetPoint("TOPLEFT",metaX,-16)
+            row.groupTag:SetText(tostring(data.subgroup))
+            row.groupTag:Show()
+        else
+            row.groupTag:Hide()
+        end
+    end
+    if row.readyBadge then
+        if data.readyStatus=="ready" then
+            row.readyBadge:SetBackdropBorderColor(.35,.85,.55,1)
+            row.readyBadge.label:SetTextColor(.55,1,.72,1)
+            row.readyBadge.label:SetText("就绪")
+            row.readyBadge:Show()
+        elseif data.readyStatus=="notready" then
+            row.readyBadge:SetBackdropBorderColor(.95,.32,.28,1)
+            row.readyBadge.label:SetTextColor(1,.58,.54,1)
+            row.readyBadge.label:SetText("未备")
+            row.readyBadge:Show()
+        elseif data.readyStatus=="waiting" then
+            row.readyBadge:SetBackdropBorderColor(.95,.76,.28,1)
+            row.readyBadge.label:SetTextColor(1,.86,.45,1)
+            row.readyBadge.label:SetText("待定")
+            row.readyBadge:Show()
+        else
+            row.readyBadge:Hide()
+        end
+    end
+    if row.unreadDot then
+        local isSelf=row.unit=="player" or NS.Read(UnitIsUnit,row.unit,"player")==true
+        local unread=not isSelf and NS.SocialMenu and NS.SocialMenu.UnreadCount
+            and NS.SocialMenu.UnreadCount(data.targetName or data.name) or 0
+        shown(row.unreadDot,unread>0)
+    end
+end
+
 function NS.RefreshTiles()
     if not NS.UI then return end
     for _,side in ipairs({"friendly","enemy"}) do
@@ -1859,7 +2097,8 @@ function NS.RefreshTiles()
             shown(row.shield,visible and not actionValid)
             if visible and actionValid then actionableCount=actionableCount+1 end
             if row.auras and NS.Auras and type(NS.Auras.Update)=="function" then
-                NS.Auras.Update(row.auras,valid and unit or nil,valid and guid or nil,side)
+                local showAuras=valid and not row.compactRaid
+                NS.Auras.Update(row.auras,showAuras and unit or nil,showAuras and guid or nil,side)
             end
             if data then
                 validCount=validCount+1
@@ -1871,7 +2110,8 @@ function NS.RefreshTiles()
                 row.classText:SetText((side=="friendly" or row.auras) and "" or (data.player and (data.className or "玩家") or "怪物"))
                 row.classText:SetTextColor(r,g,b,1)
                 row.topline:SetVertexColor(r,g,b,1)
-                if data.dead or data.offline then row.health:SetStatusBarColor(.18,.21,.24,1)
+                if data.dead and data.incomingRes and side=="friendly" then row.health:SetStatusBarColor(.14,.30,.24,1)
+                elseif data.dead or data.offline then row.health:SetStatusBarColor(.18,.21,.24,1)
                 elseif side=="friendly" then row.health:SetStatusBarColor(.16,.52,.36,1)
                 else row.health:SetStatusBarColor(.60,.19,.22,1) end
                 local healthCurrent=data.healthCurrent
@@ -1893,13 +2133,21 @@ function NS.RefreshTiles()
                     selected=guid~=nil and observedGUID(NS.Read(UnitGUID,"target"))==guid
                 end
                 NS.RefreshIdentityBorders(row,data.guid,selected)
-                local status=data.offline and "离线" or data.dead and "死亡" or
+                local incomingRes=side=="friendly" and data.dead and data.incomingRes==true
+                local status=data.offline and "离线" or incomingRes and "复活中" or data.dead and "死亡" or
                     (NS.Number(data.health) and (math.floor(data.health*100+.5) .. "%") or "")
                 row.statusText:SetText(focusCycleStatus(row) or status)
+                if incomingRes then row.statusText:SetTextColor(.48,1,.68,1)
+                else row.statusText:SetTextColor(.85,.88,.92,1) end
                 if selected then row:SetBackdropBorderColor(1,.15,.12,1) else row:SetBackdropBorderColor(C("line")) end
                 shown(row.targetFill,selected)
                 shown(row.targetBadge,selected)
                 shown(row.questBadge,side == "enemy" and not data.player and data.questTarget == true)
+                refreshFriendlyBadges(row,data,selected)
+                applyRangeFade(row,unit,data)
+                if side=="friendly" and NS.Alerts and type(NS.Alerts.Refresh)=="function" then
+                    NS.Alerts.Refresh(row,unit,data)
+                end
                 if actionValid then refreshCastDot(row) else row.castDot:Hide() end
                 if data.raidMarker and data.raidMarker >= 1 and data.raidMarker <= 8 then
                     icon(row.marker,data.raidMarker);row.marker:Show()
@@ -1922,6 +2170,12 @@ function NS.RefreshTiles()
                 row.hover:Hide()
                 NS.RefreshIdentityBorders(row,nil,false)
                 row.targetFill:Hide();row.targetBadge:Hide();row.questBadge:Hide()
+                refreshFriendlyBadges(row,nil,false)
+                applyRangeFade(row,nil,nil)
+                if side=="friendly" and NS.Alerts and type(NS.Alerts.Refresh)=="function" then
+                    NS.Alerts.Refresh(row,nil,nil)
+                end
+                row.statusText:SetTextColor(.85,.88,.92,1)
                 if NS.HoveredTile == row then
                     NS.HoveredTile=nil
                     if NS.SetHoverUnit then NS.SetHoverUnit(nil) end

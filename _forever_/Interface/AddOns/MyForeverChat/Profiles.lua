@@ -1,6 +1,9 @@
 local _, NS = ...
 local pendingFriends = {}
+local liveOnlineAt = {}
+local lastKnownOnline = {}
 local FRIEND_TIMEOUT = 8
+local LIVE_PRESENCE_SECONDS = 300
 local validClasses = {
     WARRIOR=true, PALADIN=true, HUNTER=true, ROGUE=true, PRIEST=true, DEATHKNIGHT=true,
     SHAMAN=true, MAGE=true, WARLOCK=true, MONK=true, DRUID=true, DEMONHUNTER=true, EVOKER=true,
@@ -267,20 +270,42 @@ local function AccountID(value)
     if value and value > 0 and value <= 9007199254740991 and value == math.floor(value) then return value end
 end
 
-local function AccountProfile(info)
+local function BattleNetPresence(info, friendIndex)
+    local accountOnline = Presence(info.isOnline)
+    if accountOnline == "online" then return "online" end
     local game = Table(info.gameAccountInfo)
-    if not game then return {}, nil end
-    local class = String(game.className, 64)
-    return { guid = String(game.playerGuid, 160), className = class, classToken = ClassToken(class),
-        raceName = String(game.raceName, 96), level = Number(game.characterLevel) }, Presence(game.isOnline)
+    local gameOnline = game and Presence(game.isOnline)
+    if gameOnline == "online" then return "online" end
+    local api = C_BattleNet
+    if friendIndex and api and type(api.GetFriendNumGameAccounts) == "function"
+        and type(api.GetFriendGameAccountInfo) == "function" then
+        local count = Number(Call(api.GetFriendNumGameAccounts, friendIndex))
+        if count and count > 0 then
+            for gameIndex = 1, math.min(20, math.floor(count)) do
+                local extra = Table(Call(api.GetFriendGameAccountInfo, friendIndex, gameIndex))
+                if extra and Presence(extra.isOnline) == "online" then return "online" end
+            end
+        end
+    end
+    if accountOnline == "offline" or gameOnline == "offline" then return "offline" end
+    return nil
 end
 
-local function BattleNetContact(info)
+local function AccountProfile(info, friendIndex)
+    local presence = BattleNetPresence(info, friendIndex)
+    local game = Table(info.gameAccountInfo)
+    if not game then return {}, presence end
+    local class = String(game.className, 64)
+    return { guid = String(game.playerGuid, 160), className = class, classToken = ClassToken(class),
+        raceName = String(game.raceName, 96), level = Number(game.characterLevel) }, presence
+end
+
+local function BattleNetContact(info, friendIndex)
     info = Table(info)
     if not info then return nil end
     local accountID, target = AccountID(info.bnetAccountID), NS.BattleTag(info.battleTag)
     if not accountID or not target then return nil end
-    local profile, presence = AccountProfile(info)
+    local profile, presence = AccountProfile(info, friendIndex)
     local title = TargetName(info.accountName) or target
     local entry = ContactEntry("bnet", target, title, profile, presence)
     entry.accountID = accountID -- Fresh native lookup only. Never written to SavedVariables.
@@ -295,7 +320,7 @@ local function EachBattleNetFriend(visitor)
     for index = 1, math.floor(count) do
         local info = Table(Call(api.GetFriendAccountInfo, index))
         if info then
-            local result = visitor(info)
+            local result = visitor(info, index)
             if result then return result end
         end
     end
@@ -305,9 +330,9 @@ function NS.GetBattleNetContact(target)
     target = NS.BattleTag(target)
     if not target then return nil end
     local key = Fold(target)
-    return EachBattleNetFriend(function(info)
+    return EachBattleNetFriend(function(info, index)
         local tag = NS.BattleTag(info.battleTag)
-        if tag and Fold(tag) == key then return BattleNetContact(info) end
+        if tag and Fold(tag) == key then return BattleNetContact(info, index) end
     end)
 end
 
@@ -316,16 +341,40 @@ function NS.GetBattleNetContactByID(id)
     if not id then return nil end
     local info = Table(Call(C_BattleNet and C_BattleNet.GetAccountInfoByID, id))
     if info and AccountID(info.bnetAccountID) == id then return BattleNetContact(info) end
-    return EachBattleNetFriend(function(friend)
-        if AccountID(friend.bnetAccountID) == id then return BattleNetContact(friend) end
+    return EachBattleNetFriend(function(friend, index)
+        if AccountID(friend.bnetAccountID) == id then return BattleNetContact(friend, index) end
     end)
 end
 
 function NS.GetBattleNetPresenceMap()
     local result = {}
-    EachBattleNetFriend(function(info)
-        local tag, game = NS.BattleTag(info.battleTag), Table(info.gameAccountInfo)
-        if tag and game then result["bnet:" .. Fold(tag)] = Presence(game.isOnline) end
+    EachBattleNetFriend(function(info, index)
+        local tag = NS.BattleTag(info.battleTag)
+        if tag then
+            local id = "bnet:" .. Fold(tag)
+            local status = BattleNetPresence(info, index)
+            if status == "online" then
+                lastKnownOnline[id] = true
+                result[id] = "online"
+            elseif status == "offline" then
+                if lastKnownOnline[id] == true then
+                    liveOnlineAt[id] = nil
+                    lastKnownOnline[id] = false
+                    result[id] = "offline"
+                else
+                    lastKnownOnline[id] = false
+                    local seen = liveOnlineAt[id]
+                    local now = Clock()
+                    if seen and now >= seen and now - seen <= LIVE_PRESENCE_SECONDS then
+                        result[id] = "online"
+                    else
+                        result[id] = "offline"
+                    end
+                end
+            else
+                result[id] = nil
+            end
+        end
     end)
     return result
 end
@@ -375,14 +424,14 @@ function NS.GetContactLists()
         end
     end
 
-    EachBattleNetFriend(function(info)
+    EachBattleNetFriend(function(info, index)
         local accountID = AccountID(info.bnetAccountID)
         local titleTarget = accountID and TargetName(Call(C_BattleNet.GetDefaultTitleWhisperTarget, accountID))
         if titleTarget then
-            local profile, presence = AccountProfile(info)
+            local profile, presence = AccountProfile(info, index)
             Append(friends, gameSeen, ContactEntry("whisper", titleTarget, titleTarget, profile, presence))
         else
-            Append(battleNet, battleNetSeen, BattleNetContact(info))
+            Append(battleNet, battleNetSeen, BattleNetContact(info, index))
         end
     end)
 
@@ -412,10 +461,129 @@ function NS.GetContactLists()
     return friends, battleNet, recent
 end
 
+local function ContactKey(conversation)
+    if not Table(conversation) then return nil end
+    local id = String(conversation.id, 260)
+    if id and id ~= "" then return id end
+    local kind = String(conversation.kind, 16)
+    if kind == "bnet" then
+        local tag = NS.BattleTag(conversation.target)
+        if tag then return "bnet:" .. Fold(tag) end
+    elseif kind == "whisper" then
+        local target = TargetName(conversation.target)
+        if target then return "whisper:" .. Fold(target) end
+    end
+end
+
+local function HasLiveOnline(conversation)
+    local key = ContactKey(conversation)
+    local seen = key and liveOnlineAt[key]
+    if not seen then return false end
+    local now = Clock()
+    if now >= seen and now - seen <= LIVE_PRESENCE_SECONDS then return true end
+    liveOnlineAt[key] = nil
+    return false
+end
+
+function NS.ResetContactPresenceCache()
+    liveOnlineAt, lastKnownOnline = {}, {}
+end
+
+function NS.NoteContactOnline(id)
+    id = String(id, 260)
+    if id and id ~= "" then liveOnlineAt[id] = Clock() end
+end
+
+function NS.ClearContactOnline(id)
+    id = String(id, 260)
+    if id and id ~= "" then liveOnlineAt[id] = nil end
+end
+
+function NS.NoteBattleNetOffline(accountID)
+    local contact = NS.GetBattleNetContactByID(accountID)
+    if contact and contact.id then
+        liveOnlineAt[contact.id] = nil
+        lastKnownOnline[contact.id] = false
+    end
+end
+
+local function ApplyObservedStatus(key, status, conversation)
+    if status == "online" then
+        if key then lastKnownOnline[key] = true end
+        return "online"
+    end
+    if status == "offline" then
+        if key and lastKnownOnline[key] == true then
+            liveOnlineAt[key] = nil
+            lastKnownOnline[key] = false
+            return "offline"
+        end
+        if key then lastKnownOnline[key] = false end
+        if HasLiveOnline(conversation) then return "online" end
+        return "offline"
+    end
+    return nil
+end
+
+function NS.SyncFriendPresenceTransitions()
+    local api = C_FriendList
+    if not api or LegacyFriendListDisabled() then return end
+    if type(api.GetNumFriends) == "function" and type(api.GetFriendInfoByIndex) == "function" then
+        local count = Number(Call(api.GetNumFriends))
+        if count and count >= 0 and count <= 2000 then
+            for index = 1, math.floor(count) do
+                local info = Table(Call(api.GetFriendInfoByIndex, index))
+                local name = info and TargetName(info.name)
+                local status = info and Presence(info.connected)
+                if name and status then
+                    local key = "whisper:" .. Fold(name)
+                    if status == "online" then
+                        lastKnownOnline[key] = true
+                    else
+                        if lastKnownOnline[key] == true then liveOnlineAt[key] = nil end
+                        lastKnownOnline[key] = false
+                    end
+                end
+            end
+        end
+    end
+    if type(api.GetFriendInfo) == "function" and Public(NS.db) and type(NS.db) == "table"
+        and Public(NS.db.conversations) and type(NS.db.conversations) == "table" then
+        for key in pairs(liveOnlineAt) do
+            local conv = NS.db.conversations[key]
+            local target = WhisperTarget(conv)
+            if target then
+                local info = FindFriend(target, conv)
+                local status = info and Public(info.guid) and Presence(info.connected)
+                if status == "online" then
+                    lastKnownOnline[key] = true
+                elseif status == "offline" then
+                    if lastKnownOnline[key] == true then liveOnlineAt[key] = nil end
+                    lastKnownOnline[key] = false
+                end
+            end
+        end
+    end
+end
+
+local function UnitPresence(unit, target, guid)
+    if not IsPlayerUnit(unit) then return nil end
+    local name = FullUnitName(unit)
+    if not name or Fold(name) ~= Fold(target) then return nil end
+    if guid then
+        local unitGUID = String(Call(UnitGUID, unit), 160)
+        if not unitGUID or unitGUID ~= guid then return nil end
+    end
+    return Presence(Boolean(UnitIsConnected, unit))
+end
+
 function NS.GetContactPresence(conversation)
+    local key = ContactKey(conversation)
     if Table(conversation) and String(conversation.kind) == "bnet" then
         local friend = NS.GetBattleNetContact(conversation.target)
-        return friend and friend.presence or "unknown"
+        local status = friend and ApplyObservedStatus(key, friend.presence, conversation)
+        if status then return status end
+        return HasLiveOnline(conversation) and "online" or "unknown"
     end
     local target = WhisperTarget(conversation)
     if not target then return "unknown" end
@@ -423,19 +591,7 @@ function NS.GetContactPresence(conversation)
     if not LegacyFriendListDisabled() then
         local info = FindFriend(target, conversation)
         if info and Public(info.guid) then
-            local status = Presence(info.connected)
-            if status then return status end
-        end
-    end
-
-    local ally = Table(Call(C_RecentAllies and C_RecentAllies.GetRecentAllyByFullName, target))
-    local state = ally and Table(ally.stateData)
-    local character = ally and Table(ally.characterData)
-    if state and character and Public(character.guid) then
-        local known, actual = ContactGUID(conversation), String(character.guid, 160)
-        local allyName = TargetName(character.fullName)
-        if allyName and Fold(allyName) == Fold(target) and (not known or known == actual) then
-            local status = Presence(state.isOnline)
+            local status = ApplyObservedStatus(key, Presence(info.connected), conversation)
             if status then return status end
         end
     end
@@ -447,13 +603,57 @@ function NS.GetContactPresence(conversation)
     end
 
     local guid = ContactGUID(conversation)
-    if not guid then return "unknown" end
-    local unit = String(Call(UnitTokenFromGUID, guid), 80)
-    if not unit or unit == targetUnit or not IsPlayerUnit(unit) then return "unknown" end
-    if String(Call(UnitGUID, unit), 160) ~= guid then return "unknown" end
-    local name = FullUnitName(unit)
-    if not name or Fold(name) ~= Fold(target) then return "unknown" end
-    return Presence(Boolean(UnitIsConnected, unit)) or "unknown"
+    if guid then
+        local unit = String(Call(UnitTokenFromGUID, guid), 80)
+        if unit and unit ~= targetUnit and IsPlayerUnit(unit)
+            and String(Call(UnitGUID, unit), 160) == guid then
+            local name = FullUnitName(unit)
+            if name and Fold(name) == Fold(target) then
+                local status = Presence(Boolean(UnitIsConnected, unit))
+                if status then return status end
+            end
+        end
+    end
+
+    for index = 1, 4 do
+        local status = UnitPresence("party" .. index, target, guid)
+        if status then return status end
+    end
+    for index = 1, 40 do
+        local status = UnitPresence("raid" .. index, target, guid)
+        if status then return status end
+    end
+
+    if HasLiveOnline(conversation) then return "online" end
+
+    if C_BattleNet and type(C_BattleNet.GetDefaultTitleWhisperTarget) == "function" then
+        local titleOnline = EachBattleNetFriend(function(info, index)
+            local accountID = AccountID(info.bnetAccountID)
+            local titleTarget = accountID and TargetName(Call(C_BattleNet.GetDefaultTitleWhisperTarget, accountID))
+            if titleTarget and Fold(titleTarget) == Fold(target)
+                and BattleNetPresence(info, index) == "online" then
+                return "online"
+            end
+        end)
+        if titleOnline then return titleOnline end
+    end
+
+    -- Forever restricts C_RecentAllies.TryRequestRecentAlliesData(), so cached
+    -- false values can remain stale indefinitely after a player logs back in.
+    -- Only treat a cached online value as positive evidence; never hard-block
+    -- sending on an unrefreshable false cache entry.
+    local ally = Table(Call(C_RecentAllies and C_RecentAllies.GetRecentAllyByFullName, target))
+    local state = ally and Table(ally.stateData)
+    local character = ally and Table(ally.characterData)
+    if state and character and Public(character.guid) then
+        local known, actual = ContactGUID(conversation), String(character.guid, 160)
+        local allyName = TargetName(character.fullName)
+        if allyName and Fold(allyName) == Fold(target) and (not known or known == actual) then
+            if Presence(state.isOnline) == "online" then return "online" end
+        end
+    end
+
+    return "unknown"
 end
 
 function NS.GetFriendState(conversation)

@@ -96,14 +96,18 @@ function methods:UpdateScrollChildRect() self.scrollRectUpdated=(self.scrollRect
 function methods:GetVerticalScroll() return self.scroll or 0 end
 function methods:GetVerticalScrollRange() return math.max(0,(self.child and self.child:GetHeight() or 0)-self:GetHeight()) end
 function methods:SetVerticalScroll(n) self.scroll=n end
+local focusedWidget
 function methods:SetFocus()
+    if focusedWidget and focusedWidget~=self then focusedWidget:ClearFocus() end
     local had=self.focused
     self.focused=true
+    focusedWidget=self
     if not had and self.scripts.OnEditFocusGained then self.scripts.OnEditFocusGained(self) end
 end
 function methods:ClearFocus()
     local had=self.focused
     self.focused=false
+    if focusedWidget==self then focusedWidget=nil end
     if had and self.scripts.OnEditFocusLost then self.scripts.OnEditFocusLost(self) end
 end
 function methods:HasFocus() return self.focused end
@@ -113,6 +117,8 @@ function methods:SetBlinkSpeed(speed) self.blinkSpeed=speed end
 function methods:SetTextInsets(...) self.textInsets={...} end
 function methods:IsInIMECompositionMode() return self.imeComposition==true end
 function methods:SetColorTexture(...) self.colorTexture={...} end
+function methods:SetClipsChildren(v) self.clipsChildren=v end
+function methods:Raise() self.raised=(self.raised or 0)+1 end
 function methods:SetMinMaxValues(low,high) self.minValue,self.maxValue=low,high end
 function methods:SetValueStep(value) self.step=value end
 function methods:SetObeyStepOnDrag(value) self.obeyStep=value end
@@ -509,13 +515,9 @@ ui.render()
 check(NS.db.channelsCollapsed and panel.channelsHeader.label:GetText():find("频道",1,true),"channels collapse under a single heading")
 local hasPublic=false
 for _,row in ipairs(ui.conversationRows) do
-    if row:IsShown() and row.conversation.kind~="whisper" and not NS.IsPriorityConversation(row.conversation) then hasPublic=true end
+    if row:IsShown() and row.conversation.kind~="whisper" then hasPublic=true end
 end
-check(not hasPublic,"folded public channels stay hidden while priority conversations remain")
-check(ui.conversationRows[1]:IsShown() and ui.conversationRows[1].conversation.id=="guild"
-    and ui.conversationRows[2]:IsShown() and ui.conversationRows[2].conversation.id=="group"
-    and ui.conversationRows[3]:IsShown() and ui.conversationRows[3].conversation.id=="raid",
-    "guild party and raid are independently fixed above folded channel and person sections")
+check(not hasPublic,"folded channel section hides guild party raid and public channels until user pins them")
 local added,friendConfirmed=0,false
 C_FriendList={
     GetFriendInfo=function(name) if friendConfirmed then return {name=name,guid="Player-Passerby"} end end,
@@ -737,11 +739,15 @@ check(ui.toasts[1]:IsShown() and ui.toasts[1].conversationId=="whisper:快捷甲
     "shortcut dismisses only the opened conversation's bubbles")
 shortcutComposer.editor:SetText("不要剪切这段草稿"); shortcutComposer.editor:SetFocus()
 control=true; shortcutComposer.editor.scripts.OnKeyDown(shortcutComposer.editor,"X"); NS.RunQuickReplyShortcut(); control=false
-check(not panel:IsShown() and not shortcutComposer:IsShown() and not shortcutComposer.editor:HasFocus()
+check(not panel:IsShown() and shortcutComposer:IsShown() and #ui.quickReplyStack==2
+    and ui.quickReplyStack[2].conversationId=="whisper:快捷甲-家族"
     and NS.db.conversations["whisper:快捷乙-家族"].draft=="不要剪切这段草稿",
-    "Ctrl-X through focused field plus same-frame native binding closes once and preserves the draft")
-NS.QuickReply()
-check(shortcutComposer.conversationId=="whisper:快捷甲-家族" and shortcutComposer:IsShown(),"next shortcut replies to the remaining visible bubble")
+    "Ctrl-X with another waiting bubble opens an additional quick reply while keeping the first draft intact")
+NS.CloseTopWindow()
+check(#ui.quickReplyStack==1 and shortcutComposer:IsShown() and shortcutComposer.conversationId=="whisper:快捷乙-家族",
+    "LIFO close removes the latest opened quick reply first")
+NS.CloseTopWindow()
+check(#ui.quickReplyStack==0 and not shortcutComposer:IsShown(),"second LIFO close closes the first quick reply")
 NS.MinimizeUI()
 chat("CHAT_MSG_WHISPER","悬停的泡泡","快捷甲-家族",5003)
 chat("CHAT_MSG_WHISPER","更晚的泡泡","快捷乙-家族",5004)
@@ -756,26 +762,46 @@ check(shortcutComposer.conversationId=="whisper:快捷乙-家族" and shortcutCo
 NS.db.lastWhisperId="whisper:missing"; NS.MinimizeUI(); NS.QuickReply()
 check(shortcutComposer:IsShown() and NS.db.conversations[shortcutComposer.conversationId],"missing last private conversation safely opens an existing target")
 NS.QuickReply()
-check(not panel:IsShown() and not shortcutComposer:IsShown(),"shown compact window minimizes even if bubbles remain")
+check(not panel:IsShown() and not shortcutComposer:IsShown(),"shown compact window minimizes when no unopened bubbles remain")
 check(#sent==sentBeforeShortcut,"all shortcut paths open or minimize without sending any chat")
 NS.MinimizeUI(); NS.ClearNotifications()
 for i=1,6 do chat("CHAT_MSG_WHISPER","队列"..i,"队列"..i.."-家族",5100+i) end
 NS.QuickReply()
 check(shortcutComposer.conversationId=="whisper:队列6-家族","newest popup is replied to even when queued offscreen")
 NS.MinimizeUI()
--- Priority conversations remain discoverable independently of collapsed lists.
+-- Guild, party and raid are not force-pinned; users pin whichever conversations they want.
 NS.ClearNotifications(); NS.ResetAppearance()
 if not panel:IsShown() then NS.ToggleUI() end
 panel.search:SetText(""); NS.db.peopleCollapsed=true; NS.db.channelsCollapsed=true; ui.render()
-local priorityIDs={"guild","group","raid"}
-for index,id in ipairs(priorityIDs) do
-    local row=ui.conversationRows[index]
-    check(row:IsShown() and row.conversation.id==id and not row.isContact,"priority category stays at top even with both sections folded: "..id)
-    row.scripts.OnClick(row,"LeftButton")
-    check(NS.GetSelected().id==id and panel.pin.label:GetText()=="固定置顶","priority row selects its own sending audience: "..id)
+for _,row in ipairs(ui.conversationRows) do
+    if row:IsShown() then
+        check(row.conversation.pinned==true,"only explicitly user-pinned conversations stay shown when sections are collapsed: "..row.conversation.id)
+    end
 end
-check(distinct(ui.conversationRows[1].typeStripe.color,ui.conversationRows[2].typeStripe.color)
-    and distinct(ui.conversationRows[2].typeStripe.color,ui.conversationRows[3].typeStripe.color),"fixed categories have distinct visual color indicators")
+NS.db.channelsCollapsed=false; ui.render()
+local priorityIDs={"guild","group","raid"}
+local categoryRows={}
+for _,id in ipairs(priorityIDs) do
+    local found
+    for _,row in ipairs(ui.conversationRows) do
+        if row:IsShown() and row.conversation.id==id and not row.isContact then found=row; break end
+    end
+    check(found~=nil,"channel section exposes fixed category when expanded: "..id)
+    categoryRows[#categoryRows+1]=found
+    found.scripts.OnClick(found,"LeftButton")
+    check(NS.GetSelected().id==id and panel.pin:IsEnabled() and panel.pin.label:GetText()=="置顶",
+        "guild/party/raid can be manually pinned by the user: "..id)
+end
+check(distinct(categoryRows[1].typeStripe.color,categoryRows[2].typeStripe.color)
+    and distinct(categoryRows[2].typeStripe.color,categoryRows[3].typeStripe.color),"fixed categories have distinct visual color indicators")
+NS.Select("group"); NS.TogglePin("group"); NS.db.channelsCollapsed=true; ui.render()
+local pinnedPartyRow
+for _,row in ipairs(ui.conversationRows) do
+    if row:IsShown() and row.conversation.id=="group" then pinnedPartyRow=row; break end
+end
+check(pinnedPartyRow~=nil and pinnedPartyRow.name:GetText():find("↑ ",1,true) and panel.pin.label:GetText()=="取消置顶",
+    "user-pinned party stays at top even when channels collapse")
+NS.TogglePin("group"); NS.db.channelsCollapsed=false; ui.render()
 local categoryColors={}
 for index,case in ipairs({{"guild","CHAT_MSG_GUILD","公会"},{"group","CHAT_MSG_PARTY","小队"},{"raid","CHAT_MSG_RAID","团队"}}) do
     chat(case[2],itemLink,"类型测试-家族",7000+index)
@@ -1758,6 +1784,7 @@ do
         "Escape closes compact reply without opening history, sending or deleting draft")
     NS.OpenQuickReply(b.id)
     check(q.editor:GetText()=="乙的主窗草稿","explicit quick target switch restores B's own draft")
+    NS.CloseQuickReply()
     NS.OpenQuickReply(a.id); NS.Select(b.id)
     check(q.editor:GetText()=="甲的草稿"..nativeLink,"reopening A restores its distinct draft including the item link")
     presence="unknown"; NS.RefreshUI(); q.editor:SetText("小窗只给甲")
@@ -1803,10 +1830,10 @@ do
         "matching echo clears only the original quick draft, keeps editor unfocused and leaves history closed")
     presence="online"; NS.RefreshUI()
     nextFrame(); ChatFrameUtil.OpenChat("")
-    check(q.editor:HasFocus() and activeNativeChat==nil and q.status:GetText()=="Enter 发送 · Esc 收起",
+    check(q.editor:HasFocus() and activeNativeChat==nil and q.status:GetText()=="Enter 发送 · Ctrl+C 关闭",
         "pressing Enter again after sending refocuses quick reply and restores send hint")
     q.editor.scripts.OnEnterPressed(q.editor); nextFrame()
-    check(not q.editor:HasFocus() and #sent==before+3 and q.status:GetText()=="Enter 输入 · Esc 收起",
+    check(not q.editor:HasFocus() and #sent==before+3 and q.status:GetText()=="Enter 输入 · Ctrl+C 关闭",
         "pressing Enter on empty quick reply releases focus without sending and shows Enter-to-input hint")
     ChatFrameUtil.OpenChat("/")
     check(not q.editor:HasFocus() and activeNativeChat==nativeChatBox and nativeChatBox.focused and nativeChatBox.text=="/",
@@ -2044,8 +2071,17 @@ do
     NS.QuickReply()
     check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
         "Ctrl+X skips newer say, yell and channel popups and targets the newest whisper")
-    -- Even after all bubbles expire, Ctrl+X still skips say/yell/channel and finds the last eligible popup.
-    q:Hide(); expire()
+    -- Opening whisper dismissed it; next Ctrl+X opens the remaining unhandled guild popup.
+    q:Hide()
+    NS.QuickReply()
+    check(q:IsShown() and q.conversationId=="guild",
+        "after handling whisper, Ctrl+X opens the remaining unhandled guild popup instead of stale whisper")
+    -- Even after all popups naturally expire, Ctrl+X skips say/yell/channel and opens the last eligible popup.
+    q:Hide(); NS.ClearNotifications()
+    chat("CHAT_MSG_GUILD","过期测试公会","公会伙伴",18015)
+    chat("CHAT_MSG_WHISPER","过期测试私聊","目标好友-家族",18016)
+    chat("CHAT_MSG_SAY","过期测试说话","路人丁",18017)
+    expire()
     NS.QuickReply()
     check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
         "expired popup fallback still skips say, yell and channel in favor of last eligible popup")
@@ -2092,6 +2128,170 @@ do
     q:Hide()
     check(not q.caret:IsShown() and not q.focusLine:IsShown(),"hiding quick reply hides caret and focus underline")
     NS.SetChannelRemindersEnabled(false); NS.ClearNotifications(); NS.MinimizeUI()
+end
+
+-- Multiple quick replies, deduplication per conversation, Enter focusing the
+-- last-chatted window, LIFO Ctrl+C close stack, and party message flood sending.
+do
+    NS.ClearNotifications(); NS.MinimizeUI(); expire()
+    NS.InitDB({shown=false}); NS.ResetAppearance()
+    local oldPresence,oldParty=NS.GetContactPresence,IsInGroup
+    NS.GetContactPresence=function() return "online" end
+    IsInGroup=function(cat) return cat==(LE_PARTY_CATEGORY_HOME or 1) end
+    local w1=NS.OpenWhisper("多窗甲-一区")
+    local w2=NS.OpenWhisper("多窗乙-一区")
+    NS.MinimizeUI()
+
+    check(NS.OpenQuickReply(w1.id) and #ui.quickReplyStack==1,"first quick reply opens")
+    local f1=ui.quickReplyStack[1]
+    check(NS.OpenQuickReply(w2.id) and #ui.quickReplyStack==2,"second quick reply opens alongside the first")
+    local f2=ui.quickReplyStack[2]
+    check(f1~=f2 and f1:IsShown() and f2:IsShown() and f1.conversationId==w1.id and f2.conversationId==w2.id,
+        "two distinct conversations stay open simultaneously in separate quick replies")
+    check(f1:GetBottom()~=f2:GetBottom() or f1:GetLeft()~=f2:GetLeft(),
+        "multiple quick replies offset cleanly instead of covering each other")
+    check(NS.OpenQuickReply("group") and #ui.quickReplyStack==3,"third quick reply opens for party")
+    local f3=ui.quickReplyStack[3]
+
+    -- Re-opening an already-open conversation must NOT create a duplicate window.
+    local raisedBefore=f1.raised or 0
+    check(NS.OpenQuickReply(w1.id) and #ui.quickReplyStack==3 and f1.raised>raisedBefore and f1.editor:HasFocus(),
+        "opening an already-open conversation reuses and focuses its existing window without duplicating")
+    f1.editor:SetText("给甲的话"); f1.editor.scripts.OnEnterPressed(f1.editor); nextFrame()
+    check(not f1.editor:HasFocus() and not f2.editor:HasFocus() and not f3.editor:HasFocus(),
+        "sending in window 1 releases focus cleanly")
+
+    -- Enter activates the LAST-CHATTED window (f1), not merely the last-opened window (f3).
+    ChatFrameUtil.OpenChat("")
+    check(f1.editor:HasFocus() and not f2.editor:HasFocus() and not f3.editor:HasFocus() and activeNativeChat==nil,
+        "Enter activates the last-chatted quick reply window (f1)")
+    f1.editor:ClearFocus(); nextFrame()
+
+    -- Ctrl+C closes strictly in LIFO open order: f3 (party) -> f2 (w2) -> f1 (w1).
+    check(NS.CloseTopWindow() and not f3:IsShown() and f2:IsShown() and f1:IsShown() and #ui.quickReplyStack==2,
+        "first Ctrl+C closes the most recently opened quick reply (f3)")
+    check(NS.CloseTopWindow() and not f2:IsShown() and f1:IsShown() and #ui.quickReplyStack==1,
+        "second Ctrl+C closes the second opened quick reply (f2)")
+    -- Closing f1 with Ctrl+C via focused editor + same-frame binding dedup closes only f1.
+    f1.editor:SetFocus()
+    control=true; f1.editor.scripts.OnKeyDown(f1.editor,"C"); NS.RunCloseWindowShortcut(); control=false
+    nextFrame()
+    check(not f1:IsShown() and #ui.quickReplyStack==0 and w1.draft=="给甲的话",
+        "third Ctrl+C closes the earliest quick reply (f1) while preserving its draft")
+
+    -- Enter focuses main chat window if it was the last-chatted open window; closes via Ctrl+C.
+    NS.ToggleUI(); ui.render()
+    panel.editor:ClearFocus()
+    ChatFrameUtil.OpenChat("")
+    check(panel.editor:HasFocus() and activeNativeChat==nil,"Enter focuses open main window when it was last chatted")
+    check(NS.CloseTopWindow() and not panel:IsShown(),"Ctrl+C closes main window when no quick replies are open")
+    ChatFrameUtil.OpenChat("")
+    check(activeNativeChat==nativeChatBox and nativeChatBox.focused,"Enter returns to native chat once all chat windows are closed")
+    ChatFrameUtil.DeactivateChat(nativeChatBox)
+
+    -- Party flood test: 80 incoming party messages must never block pressing Enter to send.
+    NS.ToggleUI(); NS.Select("group"); ui.render()
+    for i=1,80 do chat("CHAT_MSG_PARTY","小队刷屏消息 "..i,"队友-"..i,19000+i) end
+    ui.render()
+    check(panel.history.clipsChildren==true,"history scroll frame clips overflowing message bubbles")
+    check(panel.editor.focusSurface:GetFrameLevel()>ui.messageRows[1].bubble:GetFrameLevel(),
+        "composer surface sits above overflowing history bubbles")
+    local sentBeforeFlood=#sent
+    panel.editor:SetText("第一句小队回复\n带换行")
+    panel.editor.scripts.OnEnterPressed(panel.editor)
+    check(#sent==sentBeforeFlood+1 and sent[#sent].kind=="PARTY" and sent[#sent].message=="第一句小队回复 带换行",
+        "Enter sends immediately in flooded party chat and normalizes accidental newline")
+    -- Even if the first party echo was dropped/secret during combat, typing a new message unlocks Enter right away.
+    panel.editor:SetText("第二句马上发")
+    panel.editor.scripts.OnEnterPressed(panel.editor)
+    check(#sent==sentBeforeFlood+2 and sent[#sent].message=="第二句马上发",
+        "editing party draft after an unconfirmed send allows immediate Enter submission")
+    -- Same in quick reply under party flood.
+    NS.OpenQuickReply("group")
+    local fq=ui.quickReplyStack[#ui.quickReplyStack]
+    for i=1,30 do chat("CHAT_MSG_PARTY","快速小窗刷屏 "..i,"队友B-"..i,19100+i) end
+    fq.editor:SetText("小窗也能发")
+    fq.editor.scripts.OnEnterPressed(fq.editor); nextFrame()
+    check(#sent==sentBeforeFlood+3 and sent[#sent].kind=="PARTY" and sent[#sent].message=="小窗也能发",
+        "quick reply sends immediately on Enter even during rapid party message flood")
+    -- Even when another quick reply is already open and a newer 20s guild popup
+    -- expired while an older 60s whisper popup is still visible, Ctrl+X opens
+    -- the truly newest popup (guild) alongside the open quick reply.
+    NS.MinimizeUI(); NS.ClearNotifications(); expire()
+    NS.OpenQuickReply(w1.id)
+    chat("CHAT_MSG_WHISPER","旧的60秒私聊",w2.target,19201)
+    chat("CHAT_MSG_GUILD","更新的20秒公会","公会测试员",19202)
+    -- Expire only the 20-second guild timer while leaving the 60-second whisper visible.
+    local remaining={}
+    for _,t in ipairs(timers) do
+        if t.delay==20 then t.fn() else remaining[#remaining+1]=t end
+    end
+    timers=remaining
+    check(ui.toasts[1]:IsShown() and ui.toasts[1].conversationId==w2.id,
+        "older 60s whisper popup remains visible after newer 20s guild popup expires")
+    NS.QuickReply()
+    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="guild",
+        "Ctrl+X opens the newer expired guild popup alongside w1 instead of older active whisper or minimizing")
+    -- Muted conversation is skipped by Ctrl+X even if it popped up before being muted.
+    NS.MinimizeUI(); NS.ClearNotifications(); expire()
+    chat("CHAT_MSG_WHISPER","未静音私聊",w2.target,19203)
+    chat("CHAT_MSG_GUILD","随后被静音的公会","公会测试员",19204)
+    NS.ToggleMute("guild")
+    NS.QuickReply()
+    check(ui.quickReplyStack[#ui.quickReplyStack].conversationId==w2.id,
+        "Ctrl+X skips muted guild popup and opens the newest unmuted popup")
+    NS.ToggleMute("guild")
+
+    -- Multi-window live presence regression: when a second quick-reply window
+    -- opens for an online contact whose RecentAllies cache is stale false or
+    -- whose C_FriendList cache hasn't refreshed yet after they just whispered,
+    -- Enter in window 2 sends immediately instead of falsely claiming offline.
+    NS.GetContactPresence = oldPresence
+    local savedAllies, savedFriendGet, savedFriendLegacy = C_RecentAllies, C_FriendList.GetFriendInfo, C_FriendList.IsLegacyFriendSystemEnabled
+    NS.MinimizeUI(); NS.ClearNotifications(); expire()
+    C_FriendList.IsLegacyFriendSystemEnabled = function() return true end
+    C_FriendList.GetFriendInfo = function(name)
+        if name == "多窗二号-好友" then return { name=name, guid="Player-Win2", connected=false } end
+    end
+    C_RecentAllies = {
+        GetRecentAllyByFullName = function(name)
+            if name == "多窗三号-队友" then
+                return { characterData={ fullName=name, guid="Player-Win3" }, stateData={ isOnline=false } }
+            end
+        end,
+    }
+    chat("CHAT_MSG_WHISPER", "一号窗口消息", w1.target, 19301, "Player-Win1")
+    NS.QuickReply()
+    chat("CHAT_MSG_WHISPER", "二号窗口我在线", "多窗二号-好友", 19302, "Player-Win2")
+    NS.QuickReply()
+    local win1, win2 = ui.quickReplyStack[1], ui.quickReplyStack[2]
+    check(win1 and win2 and win1 ~= win2 and win2.conversationId == "whisper:多窗二号-好友",
+        "second quick reply opens alongside first window for live whisper sender")
+    check(not win2.status:GetText():find("对方离线", 1, true),
+        "second quick reply does not falsely claim offline for a player who just whispered")
+    local sentBeforeWin2 = #sent
+    win2.editor:SetText("第二窗口回车发送")
+    check(win2.send:IsEnabled(), "second quick reply send button is enabled")
+    win2.editor.scripts.OnEnterPressed(win2.editor); nextFrame()
+    check(#sent == sentBeforeWin2 + 1 and sent[#sent].target == "多窗二号-好友" and sent[#sent].message == "第二窗口回车发送",
+        "pressing Enter in second quick reply immediately sends to its target")
+    -- Also open a third window for a recent ally whose unrefreshable cache says offline (no live whisper yet).
+    local allyConv = NS.OpenWhisper("多窗三号-队友"); NS.MinimizeUI()
+    NS.OpenQuickReply(w1.id)
+    NS.OpenQuickReply(allyConv.id)
+    local allyWin = ui.quickReplyStack[2]
+    check(allyWin and allyWin.conversationId == allyConv.id and not allyWin.status:GetText():find("对方离线", 1, true),
+        "second window for stale RecentAllies false cache is not falsely blocked as offline")
+    allyWin.editor:SetText("发给旧缓存队友")
+    check(allyWin.send:IsEnabled(), "stale RecentAllies second window allows sending")
+    allyWin.editor.scripts.OnEnterPressed(allyWin.editor); nextFrame()
+    check(#sent == sentBeforeWin2 + 2 and sent[#sent].target == "多窗三号-队友" and sent[#sent].message == "发给旧缓存队友",
+        "pressing Enter in stale RecentAllies second window sends immediately")
+    C_RecentAllies, C_FriendList.GetFriendInfo, C_FriendList.IsLegacyFriendSystemEnabled = savedAllies, savedFriendGet, savedFriendLegacy
+
+    expire()
+    NS.GetContactPresence,IsInGroup=oldPresence,oldParty
+    NS.ClearNotifications(); NS.MinimizeUI()
 end
 
 print("chat_ui_test: "..checks.." checks passed")

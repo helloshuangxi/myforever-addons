@@ -1,8 +1,41 @@
 {
   "schema_version": 1,
   "name": "MyForeverTargets",
-  "latest": "0.2.9",
+  "latest": "0.3.0",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverTargets",
+      "display_name": "我的无限 · 目标选择",
+      "homepage": "https://afabiaoge.xyz/targets/",
+      "installation": "完整退出游戏，将 MyForeverTargets 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
+      "automatic_install": false,
+      "version": "0.3.0",
+      "channel": "trial",
+      "published_at": "2026-12-03",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "新增团队助手抽屉（RaidTools.lua）：支持 20/40 人团队模式（40 人自动 76×38 紧凑格高）、进组/进团/离队自动切页、友方超距半透明变暗（兼容秘密值通道）、职责/团长/小队号/就位/复活状态信号，以及就位确认、5s/10s 开怪倒计时与队伍巡检。",
+        "新增友方报警提示动画（Alerts.lua）：低血量双搏心跳光晕与脉冲条（支持 25%/35%/50% 阈值）、OT 仇恨红框与四角瞄准角标闪烁、可驱散 Debuff 分色高亮与战斗原生槽位支持、本人限时增益最后 3 秒青色闪烁与无边框大图标平滑淡化（含战斗内施法事件延续追踪与预览模式）。",
+        "新增脱战友方右键统一菜单（SocialMenu.lua）：集成微信私聊联动（MyForeverChatAPI）、发起交易、跟随、观察装备、邀请入队与团队管理、复制全名、设焦点及底部一整排快捷标记，并在友方格左下角显示微信未读私聊提示点。"
+      ],
+      "validation": [
+        "32 个 Lua 5.1 文件语法检查与全部 33 组离线模拟回归（含报警动画 135 项、团队助手 78 项、社交右键菜单 48 项、界面 2,445 项、核心 353 项等）全部通过；模拟测试不等同游戏实测。",
+        "本次新增团队助手、报警动画、右键菜单及与微信聊天的联动均需在真实游戏中验收；受 1.60.1 秘密值约束，战斗中被标为秘密值的血量/仇恨/光环项将静默跳过不报错。",
+        "0.2.8 尸体原目标死亡保护修正与 Windows 客户端仍待更多实机反馈；战斗中任意同名怪自动 GUID 设焦点尚未解决，副本受限敌方格仍为只读显示。"
+      ],
+      "package_note": "插件源码、内嵌共享样式、MIT 许可、第三方库许可与公开说明/验证范围；无 WTF、SavedVariables、个人配置或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverTargets-0.3.0-Trial.zip",
+        "filename": "MyForeverTargets-0.3.0-Trial.zip",
+        "size_bytes": 281698,
+        "sha256": "02ed3ff0491cc124e7794ce1e4d456dcaf698f94fada0577382e815f286c25c7"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverTargets",

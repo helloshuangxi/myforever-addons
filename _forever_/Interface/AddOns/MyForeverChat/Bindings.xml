@@ -2,6 +2,7 @@
     <Binding name="MYFOREVERCHAT_TOGGLE" header="MYFOREVERCHAT">MyForeverChat_Toggle();</Binding>
     <Binding name="MYFOREVERCHAT_REPLY">MyForeverChat_Reply();</Binding>
     <Binding name="MYFOREVERCHAT_QUICKREPLY">MyForeverChat_QuickReply();</Binding>
+    <Binding name="MYFOREVERCHAT_CLOSE">MyForeverChat_CloseWindow();</Binding>
     <Binding name="MYFOREVERCHAT_TARGET">MyForeverChat_Target();</Binding>
     <Binding name="MYFOREVERCHAT_ACTIONS">MyForeverChat_Actions();</Binding>
     <Binding name="MYFOREVERCHAT_DANCE">MyForeverChat_Action("DANCE");</Binding>

@@ -2,6 +2,7 @@ local _, NS = ...
 local bindingOwner
 local openChatInstalled = false
 local handledThisFrame = false
+local closeHandledThisFrame = false
 local suppressQuickEnter = false
 local lastIntercepted
 
@@ -39,10 +40,15 @@ local function deactivateNativeBox(editBox)
     end
 end
 
+local function hasEnterTarget()
+    if NS.HasEnterFocusTarget then return NS.HasEnterFocusTarget() end
+    return NS.IsQuickReplyOpen and NS.IsQuickReplyOpen()
+end
+
 local function handleNativeOpenChat(text, chatFrame, desiredCursorPosition)
     if not public(text) or not public(chatFrame) or not public(desiredCursorPosition) then return end
     if (text ~= nil and text ~= "") or chatFrame ~= nil or desiredCursorPosition ~= nil then return end
-    if not (NS.IsQuickReplyOpen and NS.IsQuickReplyOpen()) then return end
+    if not hasEnterTarget() then return end
 
     local activeBox = call(ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
         or (type(ChatEdit_GetActiveWindow) == "function" and call(ChatEdit_GetActiveWindow))
@@ -64,14 +70,16 @@ local function handleNativeOpenChat(text, chatFrame, desiredCursorPosition)
             if lastIntercepted == intercepted then lastIntercepted = nil end
         end)
     end
-    if NS.FocusQuickReply then NS.FocusQuickReply() end
+    if NS.FocusLastChattedWindow then NS.FocusLastChattedWindow()
+    elseif NS.FocusQuickReply then NS.FocusQuickReply() end
 end
 
 local function restoreNativeTell()
     local saved = lastIntercepted
     if not saved then return end
     lastIntercepted = nil
-    if NS.BlurQuickReply then NS.BlurQuickReply() end
+    if NS.BlurChatEditors then NS.BlurChatEditors()
+    elseif NS.BlurQuickReply then NS.BlurQuickReply() end
     if saved.chatType then call(saved.box.SetChatType, saved.box, saved.chatType) end
     if saved.tellTarget then call(saved.box.SetTellTarget, saved.box, saved.tellTarget) end
     if ChatFrameUtil and type(ChatFrameUtil.ActivateChat) == "function" then
@@ -108,14 +116,26 @@ function NS.RunQuickReplyShortcut()
     NS.QuickReply()
 end
 
+function NS.RunCloseWindowShortcut()
+    if closeHandledThisFrame then return end
+    closeHandledThisFrame = true
+    afterZero(function() closeHandledThisFrame = false end)
+    if NS.CloseTopWindow then NS.CloseTopWindow() end
+end
+
 function NS.HandleShortcutKey(editBox, key)
-    if key ~= "X" or not IsControlKeyDown()
+    if not IsControlKeyDown()
         or (IsShiftKeyDown and IsShiftKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
         or (IsMetaKeyDown and IsMetaKeyDown()) then return end
-    -- Only our own fields use this handler. Native chat and other add-ons retain
-    -- their normal editing shortcuts. Drop focus before the edit box can cut.
-    editBox:ClearFocus()
-    NS.RunQuickReplyShortcut()
+    if key == "X" then
+        -- Only our own fields use this handler. Native chat and other add-ons retain
+        -- their normal editing shortcuts. Drop focus before the edit box can cut.
+        editBox:ClearFocus()
+        NS.RunQuickReplyShortcut()
+    elseif key == "C" and not editBox.allowNativeCopy then
+        editBox:ClearFocus()
+        NS.RunCloseWindowShortcut()
+    end
 end
 
 function NS.InstallQuickReplyShortcut()
@@ -127,8 +147,9 @@ function NS.InstallQuickReplyShortcut()
             bindingOwner:RegisterEvent("PLAYER_REGEN_ENABLED")
             return
         end
-        -- A session-only override leaves the player's saved key bindings intact.
+        -- Session-only overrides leave the player's saved key bindings intact.
         SetOverrideBinding(bindingOwner, false, "CTRL-X", "MYFOREVERCHAT_QUICKREPLY")
+        SetOverrideBinding(bindingOwner, false, "CTRL-C", "MYFOREVERCHAT_CLOSE")
         bindingOwner:UnregisterEvent("PLAYER_REGEN_ENABLED")
     end
     bindingOwner:SetScript("OnEvent", install)

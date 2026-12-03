@@ -68,15 +68,125 @@ function NS.SetHoverUnit(unit,side)
     NS.UpdateHover()
 end
 
+local function member(object,key)
+    return NS.Read(function() return object[key] end)
+end
+
+local function publicGUID(unit)
+    local value=NS.Read(UnitGUID,unit)
+    return type(value)=="string" and value~="" and value or nil
+end
+
+local function livePlate(plate)
+    if not NS.Public(plate) or (type(plate)~="table" and type(plate)~="userdata") then return false end
+    if NS.Read(member(plate,"IsForbidden"),plate)~=false then return false end
+    return NS.Read(member(plate,"IsVisible") or member(plate,"IsShown"),plate)==true
+end
+
+local function plateAddressToken(token)
+    return NS.ValidToken(token) and (token=="player" or token:match("^nameplate%d+$")~=nil)
+end
+
+local function declaredPlateToken(plate)
+    local found
+    for _,field in ipairs({"namePlateUnitToken","unitToken"}) do
+        local ok,value=pcall(function() return plate[field] end)
+        if not ok or not NS.Public(value) then return false,nil end
+        if value~=nil then
+            if not plateAddressToken(value) then return false,nil end
+            if found and found~=value then return false,nil end
+            found=value
+        end
+    end
+    local gok,getterFn=pcall(function() return plate.GetUnit end)
+    if not gok or not NS.Public(getterFn) then return false,nil end
+    if type(getterFn)=="function" then
+        local uok,value=pcall(getterFn,plate)
+        if not uok or not NS.Public(value) then return false,nil end
+        if value~=nil then
+            if not plateAddressToken(value) then return false,nil end
+            if found and found~=value then return false,nil end
+            found=value
+        end
+    end
+    return true,found
+end
+
+local function plateMatches(plate,token,expected,requireExists)
+    if not plateAddressToken(token) or not livePlate(plate)
+        or (requireExists and NS.Read(UnitExists,token)~=true)
+        or publicGUID(token)~=expected
+        or NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,token)~=plate then return false end
+    local ok,declared=declaredPlateToken(plate)
+    if not ok then return false end
+    -- A missing optional field is supported through the verified native reverse
+    -- lookup above. A contradictory/reused declared token is never ignored.
+    if declared~=nil and publicGUID(declared)~=expected then return false end
+    return publicGUID(token)==expected
+end
+
+local function collectNameplateTokens(requireExists)
+    local cachedTokens,seen={},{}
+    local function add(token)
+        if NS.ValidToken(token) and token:match("^nameplate%d+$") and not seen[token] then
+            seen[token]=true;cachedTokens[#cachedTokens+1]=token
+        end
+    end
+    local exposed=NS.Read(NS.NameplateTokens)
+    if NS.Public(exposed) and type(exposed)=="table" then
+        for _,token in ipairs(exposed) do add(token) end
+    end
+    if type(NS.Nameplates)=="table" then for token in pairs(NS.Nameplates) do add(token) end end
+    -- Covers a missed Added event without depending on optional frame data.
+    if #cachedTokens==0 then
+        for i=1,40 do
+            local token="nameplate"..i
+            if (not requireExists and publicGUID(token)~=nil) or NS.Read(UnitExists,token)==true then add(token) end
+        end
+    end
+    return cachedTokens
+end
+
+local function findWorldPlate(unit,expected,tokens,requireExists)
+    local getForUnit=C_NamePlate and C_NamePlate.GetNamePlateForUnit
+    if plateAddressToken(unit) then
+        local direct=NS.Read(getForUnit,unit)
+        if plateMatches(direct,unit,expected,requireExists) then return direct,unit end
+    end
+    if unit~="player" and publicGUID("player")==expected then
+        local selfPlate=NS.Read(getForUnit,"player")
+        if plateMatches(selfPlate,"player",expected,requireExists) then return selfPlate,"player" end
+    end
+    local candidate=NS.Read(getForUnit,unit) or NS.Read(NS.FindUnitNameplate,unit)
+    if candidate and livePlate(candidate) then
+        local ok,declared=declaredPlateToken(candidate)
+        if ok and declared then
+            if plateMatches(candidate,declared,expected,requireExists) then return candidate,declared end
+            if not requireExists and publicGUID(declared)==expected and NS.Read(getForUnit,declared)==nil then
+                return candidate,declared
+            end
+        end
+    end
+    for _,token in ipairs(tokens()) do
+        if publicGUID(token)==expected then
+            local plate=NS.Read(getForUnit,token)
+            if plateMatches(plate,token,expected,requireExists) then return plate,token end
+        end
+    end
+end
+
 function NS.UpdateHover()
     if not hoverUnit or not indicator then return end
     local data=NS.ReadUnit(hoverUnit,hoverSide)
     if not data or data.guid ~= hoverGUID then indicator:Hide();return end
-    -- Group/target aliases do not always resolve directly to their rendered
-    -- nameplate; the provider also matches the same live GUID against plate units.
-    local plate=NS.FindUnitNameplate and NS.FindUnitNameplate(hoverUnit)
-        or NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,hoverUnit)
-    if not plate or NS.Read(plate.IsForbidden,plate) == true or NS.Read(plate.IsShown,plate) ~= true then
+    -- Group/target aliases do not resolve directly via GetNamePlateForUnit in
+    -- Forever (UnitTokenNamePlate only), and native plates omit namePlateUnitToken.
+    local cachedTokens
+    local plate=findWorldPlate(hoverUnit,hoverGUID,function()
+        if not cachedTokens then cachedTokens=collectNameplateTokens(false) end
+        return cachedTokens
+    end,false)
+    if not plate or not livePlate(plate) or publicGUID(hoverUnit)~=hoverGUID then
         indicator:Hide();return
     end
     -- No world-position guessing and no modification of native nameplates/CVars.
@@ -96,49 +206,6 @@ function NS.HideHover() NS.SetHoverUnit(nil) end
 local worldIndicators={}
 NS.WorldIndicators=worldIndicators
 local WHITE="Interface\\Buttons\\WHITE8X8"
-
-local function member(object,key)
-    return NS.Read(function() return object[key] end)
-end
-
-local function publicGUID(unit)
-    local value=NS.Read(UnitGUID,unit)
-    return type(value)=="string" and value~="" and value or nil
-end
-
-local function livePlate(plate)
-    if not NS.Public(plate) or (type(plate)~="table" and type(plate)~="userdata") then return false end
-    if NS.Read(member(plate,"IsForbidden"),plate)~=false then return false end
-    return NS.Read(member(plate,"IsVisible") or member(plate,"IsShown"),plate)==true
-end
-
-local function plateMatches(plate,token,expected)
-    if not NS.ValidToken(token) or not token:match("^nameplate%d+$") or not livePlate(plate)
-        or NS.Read(UnitExists,token)~=true or publicGUID(token)~=expected
-        or NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,token)~=plate then return false end
-    local ok,declared=pcall(function() return plate.namePlateUnitToken end)
-    if not ok or not NS.Public(declared) then return false end
-    -- A missing optional field is supported through the verified native reverse
-    -- lookup above. A contradictory/reused declared token is never ignored.
-    if declared~=nil and (not NS.ValidToken(declared) or not declared:match("^nameplate%d+$")
-        or publicGUID(declared)~=expected) then return false end
-    return publicGUID(token)==expected
-end
-
-local function findWorldPlate(unit,expected,tokens)
-    local direct=NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,unit)
-    local candidate=direct or NS.Read(NS.FindUnitNameplate,unit)
-    if candidate then
-        local declared=member(candidate,"namePlateUnitToken")
-        if plateMatches(candidate,declared,expected) then return candidate,declared end
-    end
-    for _,token in ipairs(tokens()) do
-        if publicGUID(token)==expected then
-            local plate=NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,token)
-            if plateMatches(plate,token,expected) then return plate,token end
-        end
-    end
-end
 
 local function coloredStrip(parent,x,y,width,height,rotation,color)
     local shadow=parent:CreateTexture(nil,"ARTWORK")
@@ -195,35 +262,19 @@ function NS.UpdateWorldIndicators()
     if not NS.Number(now) then now=0 end
     local cachedTokens
     local function tokens()
-        if cachedTokens then return cachedTokens end
-        cachedTokens={}
-        local seen={}
-        local function add(token)
-            if NS.ValidToken(token) and token:match("^nameplate%d+$") and not seen[token] then
-                seen[token]=true;cachedTokens[#cachedTokens+1]=token
-            end
-        end
-        local exposed=NS.Read(NS.NameplateTokens)
-        if NS.Public(exposed) and type(exposed)=="table" then
-            for _,token in ipairs(exposed) do add(token) end
-        end
-        if type(NS.Nameplates)=="table" then for token in pairs(NS.Nameplates) do add(token) end end
-        -- Covers a missed Added event without depending on optional frame data.
-        if #cachedTokens==0 then
-            for i=1,40 do local token="nameplate"..i;if NS.Read(UnitExists,token)==true then add(token) end end
-        end
+        if not cachedTokens then cachedTokens=collectNameplateTokens(true) end
         return cachedTokens
     end
     local expected=NS.Read(UnitExists,"focus")==true and publicGUID("focus") or nil
     if not expected then hideWorldIndicator(worldIndicators.focus);return end
-    local plate,token=findWorldPlate("focus",expected,tokens)
+    local plate,token=findWorldPlate("focus",expected,tokens,true)
     if not plate or publicGUID("focus")~=expected then hideWorldIndicator(worldIndicators.focus);return end
     local hovered=indicator and NS.Read(indicator.IsShown,indicator)==true and hoverGUID or nil
     local frame=makeFocusIndicator()
     local x=hovered==expected and 52 or 0
     local ok=pcall(function()
         if NS.Read(UnitExists,"focus")~=true or publicGUID("focus")~=expected
-            or not plateMatches(plate,token,expected) then
+            or not plateMatches(plate,token,expected,true) then
             hideWorldIndicator(frame);return
         end
         frame:ClearAllPoints();frame:SetPoint("BOTTOM",plate,"TOP",x,10)

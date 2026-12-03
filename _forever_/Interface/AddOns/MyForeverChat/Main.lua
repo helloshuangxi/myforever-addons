@@ -36,6 +36,9 @@ for event in pairs(contactEvents) do pcall(events.RegisterEvent,events,event) en
 if NS.Communities then
     for _, event in ipairs(NS.Communities.Events) do pcall(events.RegisterEvent, events, event) end
 end
+if NS.TradeLog and NS.TradeLog.Events then
+    for _, event in ipairs(NS.TradeLog.Events) do pcall(events.RegisterEvent, events, event) end
+end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
         local name = ...
@@ -50,19 +53,24 @@ events:SetScript("OnEvent", function(_, event, ...)
         attachHistory()
         if NS.Communities then NS.Communities.Refresh() end
         NS.SyncChannels(); NS.CaptureTarget(); NS.RefreshEmotePacks(); NS.BuildUI()
+        if NS.RequestContactLists then NS.RequestContactLists() end
         NS.InstallNativeClicks(); NS.InstallItemLinkBridge()
         NS.InstallQuickReplyShortcut()
-        print("|cff70d6aa我的聊天|r 已加载：Ctrl+X 回复泡泡／最小化，/wx 打开。")
+        print("|cff70d6aa我的聊天|r 已加载：Ctrl+X 回复泡泡／最小化，Ctrl+C 关闭窗口，/wx 打开。")
         return
     end
     if not initialized then return end
     if event == "PLAYER_ENTERING_WORLD" then attachHistory() end
     if NS.Communities and NS.Communities.HandleEvent(event, ...) then return end
+    if NS.TradeLog and NS.TradeLog.OnEvent(event, ...) then return end
     if NS.Communities and (event == "BN_CONNECTED" or event == "BN_DISCONNECTED" or event == "PLAYER_ENTERING_WORLD") then NS.Communities.Refresh() end
     if event == "CHAT_MSG_SYSTEM" then NS.ShowSystemNotice(...)
     elseif event == "CHAT_MSG_BN_WHISPER_PLAYER_OFFLINE" then NS.ShowWhisperOfflineNotice(...)
     elseif event == "PLAYER_TARGET_CHANGED" then NS.CaptureTarget(); NS.RefreshUI()
-    elseif contactEvents[event] then NS.RefreshUI()
+    elseif contactEvents[event] then
+        if event == "FRIENDLIST_UPDATE" and NS.SyncFriendPresenceTransitions then NS.SyncFriendPresenceTransitions()
+        elseif event == "BN_FRIEND_ACCOUNT_OFFLINE" and NS.NoteBattleNetOffline then NS.NoteBattleNetOffline(...) end
+        NS.RefreshUI()
     elseif event == "CHANNEL_UI_UPDATE" or event == "CHAT_MSG_CHANNEL_NOTICE" or event == "PLAYER_ENTERING_WORLD" then NS.SyncChannels(); NS.RefreshUI()
     elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then NS.RefreshUI()
     else
@@ -93,6 +101,7 @@ BINDING_HEADER_MYFOREVERCHAT = "我的微信式聊天"
 BINDING_NAME_MYFOREVERCHAT_TOGGLE = "打开／关闭聊天窗口"
 BINDING_NAME_MYFOREVERCHAT_REPLY = "回复最近私聊"
 BINDING_NAME_MYFOREVERCHAT_QUICKREPLY = "回复消息泡泡／最小化（Ctrl+X）"
+BINDING_NAME_MYFOREVERCHAT_CLOSE = "关闭当前聊天窗口（Ctrl+C）"
 BINDING_NAME_MYFOREVERCHAT_TARGET = "私聊当前选中玩家"
 BINDING_NAME_MYFOREVERCHAT_ACTIONS = "打开游戏动作面板"
 BINDING_NAME_MYFOREVERCHAT_DANCE = "动作 · 跳舞"
@@ -102,6 +111,41 @@ BINDING_NAME_MYFOREVERCHAT_CHEER = "动作 · 欢呼"
 MyForeverChat_Toggle = function() NS.ToggleUI() end
 MyForeverChat_Reply = function() NS.ReplyRecent() end
 MyForeverChat_QuickReply = function() NS.RunQuickReplyShortcut() end
+MyForeverChat_CloseWindow = function() NS.RunCloseWindowShortcut() end
 MyForeverChat_Target = function() NS.OpenTargetWhisper() end
 MyForeverChat_Actions = function() NS.ShowActions() end
 MyForeverChat_Action = function(token) NS.RunAction(token) end
+
+-- Optional cross-addon bridge for sibling MyForever addons (e.g. MyForeverTargets).
+MyForeverChatAPI = {
+    OpenWhisper = function(fullName, opts)
+        if not initialized then return false, "聊天插件尚未初始化。" end
+        if type(NS.OpenWhisper) ~= "function" then return false, "私聊接口不可用。" end
+        local conv, err = NS.OpenWhisper(fullName)
+        if not conv then return false, err end
+        local useQuick = not (type(opts) == "table" and opts.quick == false)
+        local mainShown = NS.ui and NS.ui.panel and NS.ui.panel.IsShown and NS.ui.panel:IsShown()
+        if useQuick and not mainShown and type(NS.OpenQuickReply) == "function" and NS.OpenQuickReply(conv.id) then
+            return true, conv.id
+        end
+        if type(NS.OpenPlayerChat) == "function" then
+            NS.OpenPlayerChat(fullName)
+            return true, conv.id
+        end
+        return true, conv.id
+    end,
+    HasUnreadWhisper = function(fullName)
+        if not initialized or type(NS.GetUnreadWhisperCount) ~= "function" then return false end
+        return NS.GetUnreadWhisperCount(fullName) > 0
+    end,
+    GetUnreadWhisperCount = function(fullName)
+        if not initialized or type(NS.GetUnreadWhisperCount) ~= "function" then return 0 end
+        return NS.GetUnreadWhisperCount(fullName)
+    end,
+    RecordTrade = function(partner, summaryText, meta)
+        if not initialized or type(NS.AddLocalTradeRecord) ~= "function" then return false end
+        local conv = NS.AddLocalTradeRecord(partner, summaryText, meta)
+        if conv and type(NS.RefreshUI) == "function" then NS.RefreshUI() end
+        return conv ~= nil
+    end,
+}

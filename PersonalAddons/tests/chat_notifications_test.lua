@@ -244,6 +244,19 @@ do
     check(manager:NewestConversation(allowed)=="whisper","expired filtered newest remembers last eligible popup even when say/channel arrived later")
     manager:DismissAll()
     check(manager:NewestConversation(allowed)==nil,"dismiss all clears expired fallback history too")
+
+    -- Newer 20s popup that naturally expired still beats an older still-active 60s popup.
+    push(manager,"whisper","旧私聊"); clock:advance(5)
+    push(manager,"guild","新公会")
+    clock:advance(26) -- guild (20s) expired at t=25, whisper (60s) still active until t=60
+    check(#manager.items==1 and manager.items[1].conversationId=="whisper","only older 60s whisper remains visible")
+    check(manager:NewestConversation(allowed)=="guild","newer expired 20s popup beats older still-active 60s popup")
+    manager:DismissConversation("guild")
+    check(manager:NewestConversation(allowed)=="whisper","once newer conversation is opened, remaining older popup becomes next")
+    -- Explicit user dismiss (right-click) removes that popup from newest selection.
+    local dismissed=manager.items[1]
+    manager:Dismiss(dismissed)
+    check(manager:NewestConversation(allowed)==nil,"explicitly dismissed popup no longer hijacks newest lookup")
 end
 
 print("chat_notifications_test: "..checks.." checks passed")

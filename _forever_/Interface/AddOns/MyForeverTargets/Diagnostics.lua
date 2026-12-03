@@ -837,6 +837,7 @@ function D.Initialize()
     local old=MyForeverTargetsLogDB
     if type(old)~="table" or old.schema~=1 then old={} end
     db={schema=1,enabled=old.enabled==true,events={},
+        alertLog=type(old.alertLog)=="table" and old.alertLog or nil,
         sequence=NS.Number(old.sequence) and math.max(0,math.floor(old.sequence)) or 0,
         session=NS.Number(old.session) and math.max(0,math.floor(old.session)) or 0,
         dropped=NS.Number(old.dropped) and math.max(0,math.floor(old.dropped)) or 0,

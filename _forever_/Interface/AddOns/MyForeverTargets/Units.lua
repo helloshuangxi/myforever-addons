@@ -151,6 +151,15 @@ function NS.ReadUnit(unit, side)
         or (type(targetGUID)=="string" and targetGUID~="" and targetGUID==guid)
     local questTarget,questTitle=false,nil
     if side=="enemy" and player==false and NS.IsQuestTarget then questTarget,questTitle=NS.IsQuestTarget(unit) end
+    local role,roleOrder,leader,assistant,subgroup,incomingRes,readyStatus
+    if side=="friendly" and NS.RaidTools then
+        local meta=NS.RaidTools.ReadGroupMeta and NS.RaidTools.ReadGroupMeta(unit)
+        if type(meta)=="table" then
+            role,roleOrder,leader,assistant,subgroup=meta.role,meta.roleOrder,meta.leader,meta.assistant,meta.subgroup
+        end
+        if NS.RaidTools.HasIncomingRes then incomingRes=NS.RaidTools.HasIncomingRes(unit)==true end
+        if NS.RaidTools.GetReadyStatus then readyStatus=NS.RaidTools.GetReadyStatus(unit,guid) end
+    end
     return {unit=unit,guid=guid,name=name,targetName=targetName(unit,player==true,name),classToken=classToken,
         className=player == true and (className ~= "" and className or "玩家") or "怪物",
         player=player == true,color=color or (side == "enemy" and {r=1,g=0.40,b=0.34} or {r=.75,g=.80,b=.85}),
@@ -159,7 +168,9 @@ function NS.ReadUnit(unit, side)
         powerRatio=powerRatio,powerToken=powerToken,powerColor=powerColor,
         powerCurrent=powerCurrent,powerMax=powerMax,powerAvailable=powerAvailable,
         offline=NS.Read(UnitIsConnected,unit)==false,raidMarker=marker,
-        target=selected,questTarget=questTarget==true,questTitle=questTitle}
+        target=selected,questTarget=questTarget==true,questTitle=questTitle,
+        role=role,roleOrder=roleOrder or 4,leader=leader==true,assistant=assistant==true,
+        subgroup=subgroup,incomingRes=incomingRes==true,readyStatus=readyStatus}
 end
 
 local function addGroup(tokens, all)
@@ -192,9 +203,19 @@ function NS.NameplateTokens()
                 -- Some client-owned frames reject field access as well as method calls.
                 local ok, unit=pcall(function()
                     if NS.Read(plate.IsForbidden,plate)==true then return nil end
-                    return plate.namePlateUnitToken
+                    local token=plate.namePlateUnitToken
+                    if not NS.Public(token) then return nil end
+                    if token==nil then
+                        token=plate.unitToken
+                        if not NS.Public(token) then return nil end
+                    end
+                    if token==nil and type(plate.GetUnit)=="function" then
+                        token=plate:GetUnit()
+                        if not NS.Public(token) then return nil end
+                    end
+                    return token
                 end)
-                if ok and NS.ValidToken(unit) then found[unit]=true end
+                if ok and NS.ValidToken(unit) and unit:match("^nameplate%d+$") then found[unit]=true end
             end
         end
     end
@@ -312,8 +333,8 @@ local collectionReasons={"invalid_token","no_exists","exists_unknown","player_un
 function NS.Collect(side, mode, limit, withSummary)
     local tokens, visibleOnly={},false
     if side=="friendly" and mode=="raid" then
-        limit=20
-        for i=1,20 do tokens[#tokens+1]="raid"..i end
+        limit=limit==40 and 40 or 20
+        for i=1,limit do tokens[#tokens+1]="raid"..i end
     elseif side=="friendly" and mode=="party" then
         limit=5
         tokens={"player","party1","party2","party3","party4"}
@@ -340,6 +361,7 @@ function NS.Collect(side, mode, limit, withSummary)
         if data and visible and not seen[data.guid] then
             seen[data.guid]=true
             candidates[#candidates+1]={unit=unit,index=#candidates+1,
+                subgroup=data.subgroup,roleOrder=data.roleOrder or 4,
                 range=visibleOnly and NS.MeasureDistance and NS.MeasureDistance(unit) or nil}
         elseif summary then
             reason=data and (not visible and "visibility" or "duplicate") or reason
@@ -355,6 +377,22 @@ function NS.Collect(side, mode, limit, withSummary)
             if a.range and b.range and a.range.max~=b.range.max then return a.range.max<b.range.max end
             return a.index<b.index
         end)
+    elseif side=="friendly" and (mode=="raid" or mode=="party") then
+        local sortMode=NS.DB and NS.DB.raidSort or "group"
+        if sortMode=="role" then
+            table.sort(candidates,function(a,b)
+                if a.roleOrder~=b.roleOrder then return a.roleOrder<b.roleOrder end
+                local ag,bg=a.subgroup or 9,b.subgroup or 9
+                if ag~=bg then return ag<bg end
+                return a.index<b.index
+            end)
+        elseif mode=="raid" and sortMode=="group" then
+            table.sort(candidates,function(a,b)
+                local ag,bg=a.subgroup or 9,b.subgroup or 9
+                if ag~=bg then return ag<bg end
+                return a.index<b.index
+            end)
+        end
     end
     -- Rank all eligible units before clipping; a late-discovered near unit must
     -- displace a farther unit when the player chooses five or ten slots.

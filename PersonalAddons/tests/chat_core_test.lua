@@ -361,7 +361,12 @@ eq(bad.launcher.y, -235, "default launcher location")
 -- bounded, and admission never destroys protected work to make room for spam.
 local sendsBeforeManagement = #sends
 db = NS.InitDB({})
-eq(NS.TogglePin("group"), false, "fixed conversations cannot be pinned again")
+eq(NS.TogglePin("group"), true, "fixed conversation can be pinned by user")
+eq(db.conversations.group.pinned, true, "party pin state saved")
+eq(NS.InitDB(db).conversations.group.pinned, true, "fixed conversation pin survives reload")
+db = NS.InitDB(db)
+eq(NS.TogglePin("group"), true, "fixed conversation can be unpinned by user")
+eq(db.conversations.group.pinned, false, "party unpinned cleanly")
 eq(NS.TogglePin("missing"), false, "pin missing contact fails")
 eq(NS.ToggleMute("missing"), false, "mute missing contact fails")
 eq(NS.CloseConversation("guild"), false, "fixed conversation cannot close")
@@ -1221,6 +1226,19 @@ do
     eq(NS.CanQuickReplyConversation({kind="channel"}),false,"public channel conversation is excluded from quick reply")
     eq(NS.CanQuickReplyConversation(nil),false,"nil conversation cannot quick reply")
     eq(NS.CanQuickReplyConversation(secret),false,"secret conversation cannot quick reply")
+end
+
+-- Party outgoing echo detection falls back to Name-Realm when GUID is restricted/absent.
+do
+    local savedGUID, savedRealm = UnitGUID, GetNormalizedRealmName
+    UnitGUID = function() return secret end
+    GetNormalizedRealmName = function() return "一区" end
+    local db = NS.InitDB({})
+    local ok = NS.HandleEvent("CHAT_MSG_PARTY", "小队测试回显", "晨星-苏晚青-一区", nil, nil, nil, nil, nil, nil, nil, 9501, secret)
+    eq(ok, true, "party message accepted with restricted GUID")
+    eq(db.conversations.group.messages[#db.conversations.group.messages].outgoing, true,
+        "party echo with Name-Realm author is recognized as outgoing when GUID is secret")
+    UnitGUID, GetNormalizedRealmName = savedGUID, savedRealm
 end
 
 print("chat_core_test: " .. checks .. " checks passed")

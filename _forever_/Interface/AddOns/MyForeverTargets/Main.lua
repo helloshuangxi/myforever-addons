@@ -5,7 +5,9 @@ local worldActive=true
 NS.Bindings={}
 NS.Totals={friendly=0,enemy=0}
 local settingValues={friendlyTab={raid=true,party=true,nearby=true},
-    nearbyLimit={[5]=true,[10]=true,[20]=true},enemyLimit={[5]=true,[10]=true,[20]=true}}
+    nearbyLimit={[5]=true,[10]=true,[20]=true},enemyLimit={[5]=true,[10]=true,[20]=true},
+    raidLimit={[20]=true,[40]=true},raidSort={group=true,role=true,roster=true},
+    lowHealthThreshold={[0.25]=true,[0.35]=true,[0.50]=true}}
 
 local function releaseNativeHit()
     local scaleProbe=NS.NativeScaleProbe
@@ -123,7 +125,8 @@ function NS.RequestRefresh()
         return
     end
     if NS.EnemyDisplay then NS.EnemyDisplay.Reset() end
-    local friendlyLimit=NS.DB.friendlyTab=="raid" and 20 or NS.DB.friendlyTab=="party" and 5 or NS.DB.nearbyLimit
+    local friendlyLimit=NS.DB.friendlyTab=="raid" and (NS.DB.raidLimit==40 and 40 or 20)
+        or NS.DB.friendlyTab=="party" and 5 or NS.DB.nearbyLimit
     local enemySummary,enemyTokens
     for _,side in ipairs({"friendly","enemy"}) do
         local limit=side=="friendly" and friendlyLimit or NS.DB.enemyLimit
@@ -168,6 +171,12 @@ local function applyVisualSettings()
                 frame:Show()
             else
                 frame:Hide()
+                if side=="friendly" and NS.RaidTools and type(NS.RaidTools.HideDrawer)=="function" then
+                    NS.RaidTools.HideDrawer()
+                end
+                if side=="friendly" and NS.SocialMenu and type(NS.SocialMenu.Close)=="function" then
+                    NS.SocialMenu.Close()
+                end
                 if NS.HoveredTile and NS.HoveredTile.side==side then
                     NS.HoveredTile=nil
                     if NS.HideHover then NS.HideHover() end
@@ -228,7 +237,10 @@ function NS.ApplySetting(key,value)
         if not NS.Number(value) then return false end
         value=math.max(.7,math.min(1.4,value))
     elseif key=="shown" or key=="friendlyShown" or key=="enemyShown"
-        or key=="locked" or key=="legacyNameBridgeEnabled" then value=value==true
+        or key=="locked" or key=="legacyNameBridgeEnabled"
+        or key=="autoSwitchGroup" or key=="rangeFade"
+        or key=="alertsEnabled" or key=="lowHealthAlert" or key=="otAlert"
+        or key=="dispelAlert" or key=="buffFadeAlert" then value=value==true
     else return false end
     if not NS.InCombat() and NS.InstanceActions and NS.Read(NS.InstanceActions.Enabled)==true then
         NS.InstanceActions.Off()
@@ -252,6 +264,7 @@ function NS.ApplySetting(key,value)
     if NS.CloseMarkMenu then NS.CloseMarkMenu() end
     applyVisualSettings()
     NS.RequestRefresh()
+    if NS.RaidTools and type(NS.RaidTools.RefreshDrawer)=="function" then NS.RaidTools.RefreshDrawer() end
     if key=="legacyNameBridgeEnabled" and NS.NearbyCast and NS.NearbyCast.Reconcile then
         NS.NearbyCast.Reconcile()
     end
@@ -476,7 +489,44 @@ function NS.HandleCommand(message)
         else NS.Print("日志模块尚未就绪。") end
     elseif command=="raid" or command=="party" or command=="nearby" then
         if command=="nearby" and argument~="" then NS.ApplySetting("nearbyLimit",tonumber(argument)) end
+        if command=="raid" and argument~="" then NS.ApplySetting("raidLimit",tonumber(argument)) end
         NS.ApplySetting("friendlyTab",command)
+    elseif command=="sort" then
+        if argument=="group" or argument=="role" or argument=="roster" then
+            NS.ApplySetting("raidSort",argument)
+        else
+            NS.Print("当前团队排序："..tostring(NS.DB and NS.DB.raidSort or "group").."；/mytargets sort group（小队）| role（职责）| roster（原始）。")
+        end
+    elseif command=="autotab" then
+        if argument=="on" or argument=="off" then
+            NS.ApplySetting("autoSwitchGroup",argument=="on")
+            NS.Print("进组/进团自动切页已"..(argument=="on" and "开启。" or "关闭。"))
+        else
+            NS.Print("进组自动切页："..(NS.DB and NS.DB.autoSwitchGroup~=false and "开启" or "关闭").."；/mytargets autotab on 或 off。")
+        end
+    elseif command=="rangefade" then
+        if argument=="on" or argument=="off" then
+            NS.ApplySetting("rangeFade",argument=="on")
+            NS.Print("友方超距变暗已"..(argument=="on" and "开启。" or "关闭。"))
+        else
+            NS.Print("友方超距变暗："..(NS.DB and NS.DB.rangeFade~=false and "开启" or "关闭").."；/mytargets rangefade on 或 off。")
+        end
+    elseif command=="ready" then
+        if NS.RaidTools and type(NS.RaidTools.StartReadyCheck)=="function" then NS.RaidTools.StartReadyCheck() end
+    elseif command=="pull" then
+        if NS.RaidTools and type(NS.RaidTools.StartCountdown)=="function" then
+            NS.RaidTools.StartCountdown(tonumber(argument) or 5)
+        end
+    elseif command=="check" then
+        if NS.RaidTools and type(NS.RaidTools.PrintAudit)=="function" then NS.RaidTools.PrintAudit() end
+    elseif command=="raidtools" then
+        if NS.RaidTools and type(NS.RaidTools.ToggleDrawer)=="function" then
+            local anchor=NS.UI and NS.UI.friendly and NS.UI.friendly.raidTools
+            NS.RaidTools.ToggleDrawer(anchor)
+        end
+    elseif command=="alerts" or command=="alert" then
+        if NS.Alerts and type(NS.Alerts.Command)=="function" then NS.Alerts.Command(argument)
+        else NS.Print("报警动画模块尚未加载，请 /reload。") end
     elseif command=="enemy" then NS.ApplySetting("enemyLimit",tonumber(argument))
     elseif command=="scale" then NS.SetScale(tonumber(argument))
     elseif command=="lock" or command=="unlock" then NS.SetLocked(command=="lock")
@@ -530,7 +580,7 @@ local function create()
     NS.RequestRefresh()
 end
 
-function NS.HandleEvent(event,unit)
+function NS.HandleEvent(event,unit,arg2,arg3,arg4)
     if event=="ADDON_LOADED" then
         if unit~=addonName or initialized then return end
         MyForeverTargetsDB=NS.Initialize(MyForeverTargetsDB)
@@ -560,11 +610,18 @@ function NS.HandleEvent(event,unit)
     if NS.InstanceActions and type(NS.InstanceActions.OnEvent)=="function" then NS.InstanceActions.OnEvent(event,unit) end
     if NS.FocusCycle and type(NS.FocusCycle.OnEvent)=="function" then NS.FocusCycle.OnEvent(event,unit) end
     if NS.Auras and type(NS.Auras.OnEvent)=="function" then NS.Auras.OnEvent(event,unit) end
+    if NS.RaidTools and type(NS.RaidTools.OnEvent)=="function"
+        and (event=="READY_CHECK" or event=="READY_CHECK_CONFIRM" or event=="READY_CHECK_FINISHED"
+            or event=="GROUP_ROSTER_UPDATE" or event=="PLAYER_ENTERING_WORLD") then
+        NS.RaidTools.OnEvent(event,unit)
+    end
     if event=="PLAYER_LEAVING_WORLD" or event=="PLAYER_LOGOUT" then
         worldActive=false
         if NS.HideWorldIndicators then NS.HideWorldIndicators() end
+        if NS.Alerts and type(NS.Alerts.OnWorldTransition)=="function" then NS.Alerts.OnWorldTransition() end
     elseif event=="PLAYER_ENTERING_WORLD" then
         worldActive=true
+        if NS.Alerts and type(NS.Alerts.OnWorldTransition)=="function" then NS.Alerts.OnWorldTransition() end
     end
     if NS.EnemyDisplay and type(NS.EnemyDisplay.OnEvent)=="function" then
         NS.EnemyDisplay.OnEvent(event,unit)
@@ -588,8 +645,19 @@ function NS.HandleEvent(event,unit)
         visualTick=.1
         return
     end
+    if event=="UNIT_SPELLCAST_SENT" or event=="UNIT_SPELLCAST_SUCCEEDED" then
+        if unit=="player" and NS.Alerts and type(NS.Alerts.OnPlayerSpellcast)=="function" then
+            if NS.Alerts.OnPlayerSpellcast(event,unit,arg2,arg3,arg4) then
+                visualTick=.1
+            end
+        end
+        return
+    end
     if event=="UNIT_AURA" or event=="UNIT_HEALTH" or event=="UNIT_MAXHEALTH" or event=="UNIT_FLAGS" or event=="UNIT_CONNECTION" or event=="RAID_TARGET_UPDATE" or event=="UNIT_TARGET"
-        or event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" or event=="UNIT_MAXPOWER" or event=="UNIT_DISPLAYPOWER" then
+        or event=="UNIT_POWER_UPDATE" or event=="UNIT_POWER_FREQUENT" or event=="UNIT_MAXPOWER" or event=="UNIT_DISPLAYPOWER"
+        or event=="INCOMING_RESURRECT_CHANGED" or event=="UNIT_IN_RANGE_UPDATE"
+        or event=="UNIT_THREAT_SITUATION_UPDATE" or event=="UNIT_THREAT_LIST_UPDATE"
+        or event=="READY_CHECK" or event=="READY_CHECK_CONFIRM" or event=="READY_CHECK_FINISHED" then
         -- Coalesce high-volume status events into the 10 Hz visual refresh.
         visualTick=.1
         return
@@ -637,6 +705,11 @@ function NS.HandleEvent(event,unit)
     if event=="PLAYER_REGEN_DISABLED" then
         -- Cancel the unprotected drag preview; no protected panel move occurs here.
         if NS.StopDragging then NS.StopDragging() end
+        if NS.SocialMenu and type(NS.SocialMenu.Close)=="function" then NS.SocialMenu.Close() end
+        if NS.Alerts and type(NS.Alerts.OnCombatChange)=="function" then NS.Alerts.OnCombatChange(true) end
+    end
+    if event=="PLAYER_REGEN_ENABLED" and NS.Alerts and type(NS.Alerts.OnCombatChange)=="function" then
+        NS.Alerts.OnCombatChange(false)
     end
     if ready then
         if NS.RefreshTiles then NS.RefreshTiles() end
@@ -658,15 +731,20 @@ for _,event in ipairs({"ADDON_LOADED","PLAYER_ENTERING_WORLD","GROUP_ROSTER_UPDA
     "PLAYER_REGEN_ENABLED","UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_NAME_UPDATE","UNIT_FACTION",
     "UNIT_POWER_UPDATE","UNIT_POWER_FREQUENT","UNIT_MAXPOWER","UNIT_DISPLAYPOWER",
     "UNIT_CONNECTION","UNIT_FLAGS","UNIT_TARGET","UNIT_AURA","RAID_TARGET_UPDATE","UPDATE_BINDINGS","CVAR_UPDATE",
+    "READY_CHECK","READY_CHECK_CONFIRM","READY_CHECK_FINISHED","INCOMING_RESURRECT_CHANGED","UNIT_IN_RANGE_UPDATE",
+    "UNIT_THREAT_SITUATION_UPDATE","UNIT_THREAT_LIST_UPDATE",
+    "UNIT_SPELLCAST_SENT","UNIT_SPELLCAST_SUCCEEDED",
     "SPELLS_CHANGED","PLAYER_TALENT_UPDATE","PLAYER_SPECIALIZATION_CHANGED","UNIT_PET",
     "QUEST_LOG_UPDATE","UNIT_QUEST_LOG_CHANGED","QUEST_ACCEPTED","QUEST_REMOVED","QUEST_TURNED_IN","QUEST_WATCH_UPDATE",
     "PLAYER_LOGOUT","PLAYER_LEAVING_WORLD","DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED",
     "ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN"}) do
     pcall(events.RegisterEvent,events,event)
 end
-events:SetScript("OnEvent",function(_,event,unit) NS.HandleEvent(event,unit) end)
+events:SetScript("OnEvent",function(_,event,unit,arg2,arg3,arg4) NS.HandleEvent(event,unit,arg2,arg3,arg4) end)
 events:SetScript("OnUpdate",function(_,elapsed)
     if not ready then return end
+    if NS.DB.shown and NS.Alerts and type(NS.Alerts.Animate)=="function" then NS.Alerts.Animate(elapsed) end
+    if NS.Alerts and type(NS.Alerts.TickLog)=="function" then NS.Alerts.TickLog(elapsed) end
     visualTick,rosterTick,probeTick=visualTick+elapsed,rosterTick+elapsed,probeTick+elapsed
     if visualTick>=.1 then
         local delta=visualTick

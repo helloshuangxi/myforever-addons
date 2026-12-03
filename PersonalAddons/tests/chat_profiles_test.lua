@@ -499,6 +499,91 @@ eq(publicMessage.profile.classToken,"PRIEST","real public event records GUID cla
 eq(#NS.GetConversations(),4,"public event does not open private sender chat")
 eq(#NS.GetRecentPeople(),0,"public event does not remember sender as contact")
 local messageReload=NS.InitDB(messageDB)
+eq(messageReload.conversations.guild.messages[1].text,"来自公会的消息","public message survives reload")
 eq(messageReload.conversations.guild.messages[1].profile.level,43,"real sender profile survives saved-variable restoration")
 eq(rosterRequests,0,"public sender event never requests rosters")
+
+-- Stale unrefreshable C_RecentAllies false cache, Battle.net App/multi-account
+-- online states, party/raid unit fallbacks, and live incoming whispers must not
+-- falsely mark online players as offline.
+do
+    NS.InitDB({})
+    local staleAllies = {
+        { characterData={ fullName="缓存-队友", guid="Player-StaleAlly", level=50 }, stateData={ isOnline=false } },
+        { characterData={ fullName="在线-队友", guid="Player-OnlineAlly", level=50 }, stateData={ isOnline=true } },
+    }
+    C_RecentAllies = {
+        GetRecentAllies=function() return staleAllies end,
+        GetRecentAllyByFullName=function(name)
+            for _, item in ipairs(staleAllies) do
+                if item.characterData.fullName == name then return item end
+            end
+        end,
+    }
+    C_FriendList = {
+        IsLegacyFriendSystemEnabled=function() return false end,
+    }
+    units = {}
+    UnitTokenFromGUID = function() return nil end
+    local staleConv = NS.OpenWhisper("缓存-队友")
+    eq(NS.GetContactPresence(staleConv), "unknown", "unrefreshable stale RecentAllies false cache never hard-blocks as offline")
+    local onlineAllyConv = NS.OpenWhisper("在线-队友")
+    eq(NS.GetContactPresence(onlineAllyConv), "online", "RecentAllies true cache can still report online")
+    units.party3 = { player=true, name="缓存-队友", guid="Player-StaleAlly", connected=true }
+    eq(NS.GetContactPresence(staleConv), "online", "live party unit resolves online even without UnitTokenFromGUID or legacy friend list")
+    units.party3 = nil
+
+    -- Battle.net App online or secondary game account online overrides stale primary gameAccountInfo.isOnline=false.
+    local bnApp = { bnetAccountID=71, battleTag="战网应用#1001", accountName="应用好友", isOnline=true, gameAccountInfo={ isOnline=false } }
+    local bnMulti = { bnetAccountID=72, battleTag="双开#1002", accountName="双开好友", gameAccountInfo={ isOnline=false } }
+    local bnHidden = { bnetAccountID=73, battleTag="隐身#1003", accountName="隐身好友", isOnline=false, gameAccountInfo={ isOnline=false } }
+    local bnList = { bnApp, bnMulti, bnHidden }
+    BNGetNumFriends = function() return #bnList end
+    BNConnected = function() return true end
+    C_BattleNet = {
+        GetFriendAccountInfo=function(i) return bnList[i] end,
+        GetAccountInfoByID=function(id)
+            for _, item in ipairs(bnList) do if item.bnetAccountID == id then return item end end
+        end,
+        GetFriendNumGameAccounts=function(i) return i == 2 and 2 or 1 end,
+        GetFriendGameAccountInfo=function(i, g)
+            if i == 2 and g == 2 then return { isOnline=true } end
+            return { isOnline=false }
+        end,
+    }
+    eq(NS.GetContactPresence({ kind="bnet", target=bnApp.battleTag }), "online", "Battle.net account online reports online even when gameAccountInfo is offline")
+    eq(NS.GetContactPresence({ kind="bnet", target=bnMulti.battleTag }), "online", "secondary online Battle.net game account reports online")
+    eq(NS.GetBattleNetPresenceMap()["bnet:" .. bnApp.battleTag:lower()], "online", "presence map reflects Battle.net account online")
+    eq(NS.GetContactPresence({ kind="bnet", target=bnHidden.battleTag }), "offline", "truly offline Battle.net friend still reports offline before any live whisper")
+    -- Live incoming Battle.net whisper overrides Appear Offline / stale offline cache until explicit offline event.
+    NS.HandleEvent("CHAT_MSG_BN_WHISPER", "隐身来信", "|Kq0|k", "", "", "", "", 0, 0, "", 0, 9901, "", 73)
+    eq(NS.GetContactPresence(NS.db.conversations["bnet:" .. bnHidden.battleTag:lower()]), "online",
+        "live incoming Battle.net whisper overrides Appear Offline cache")
+    NS.NoteBattleNetOffline(73)
+    eq(NS.GetContactPresence(NS.db.conversations["bnet:" .. bnHidden.battleTag:lower()]), "offline",
+        "explicit BN_FRIEND_ACCOUNT_OFFLINE clears live online override")
+
+    -- Stale C_FriendList connected=false overridden by live whisper, while real online->offline transition still marks offline.
+    local staleFriendConnected = false
+    C_FriendList = {
+        IsLegacyFriendSystemEnabled=function() return true end,
+        GetFriendInfo=function(name)
+            if name == "旧缓存-好友" then return { name=name, guid="Player-StaleFriend", connected=staleFriendConnected } end
+        end,
+        GetNumFriends=function() return 1 end,
+        GetFriendInfoByIndex=function() return { name="旧缓存-好友", guid="Player-StaleFriend", connected=staleFriendConnected } end,
+    }
+    local staleFriendConv = NS.OpenWhisper("旧缓存-好友")
+    eq(NS.GetContactPresence(staleFriendConv), "offline", "known offline friend reports offline before any live whisper")
+    NS.HandleEvent("CHAT_MSG_WHISPER", "我上线了", "旧缓存-好友", "", "", "", "", 0, 0, "", 0, 9902, "Player-StaleFriend")
+    eq(NS.GetContactPresence(staleFriendConv), "online", "live incoming whisper overrides stale C_FriendList false cache")
+    NS.SyncFriendPresenceTransitions()
+    eq(NS.GetContactPresence(staleFriendConv), "online", "unchanged stale false friend list update does not erase fresh live whisper")
+    staleFriendConnected = true
+    NS.SyncFriendPresenceTransitions()
+    eq(NS.GetContactPresence(staleFriendConv), "online", "friend list confirms online")
+    staleFriendConnected = false
+    NS.SyncFriendPresenceTransitions()
+    eq(NS.GetContactPresence(staleFriendConv), "offline", "real online-to-offline friend transition clears live override and marks offline")
+end
 print("chat_profiles_test: "..checks.." checks passed")

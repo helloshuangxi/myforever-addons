@@ -262,7 +262,7 @@ for i=0,8 do
     eq(NS.MarkerMenu.refs["mark"..i],NS.MarkerMenu.markers[i],"marker reference installed through global secure handler API")
 end
 yes(NS.UI and NS.UI.friendly and NS.UI.enemy,"both target panels exist")
-eq(#NS.UI.friendly.tiles,20,"friendly pool has twenty tiles")
+eq(#NS.UI.friendly.tiles,40,"friendly pool has forty tiles for 40-man raids")
 eq(#NS.UI.enemy.tiles,20,"enemy pool has twenty tiles")
 eq(NS.UI.friendly.tiles[1].nativeHandlerWasPresent,true,"action-only template installs native handler")
 eq(NS.UI.friendly.tiles[1]:GetScript("OnClick"),SecureActionButton_OnClick,"XML-installed native target handler remains untouched")
@@ -329,6 +329,7 @@ for _,side in ipairs({"friendly","enemy"}) do
     yes(section.frame:GetWidth()*section.frame:GetScale()<=UIParent:GetWidth(),"panel fits the public viewport width")
     local controls={section.lock,section.close}
     if section.mouseover then controls[#controls+1]=section.mouseover end
+    if section.raidTools then controls[#controls+1]=section.raidTools end
     for _,widget in pairs(section.tabs) do controls[#controls+1]=widget end
     for _,widget in pairs(section.limits) do controls[#controls+1]=widget end
     local bounds,valid,center={},true,nil
@@ -812,7 +813,11 @@ eq(enemy:GetAttribute("*unit1"),nil,"combat retains native unit lookup without r
 eq(enemy:GetAttribute("*macrotext1"),"/targetexact 野狼","combat does not rewrite frozen internal name action")
 combat=false
 for _,row in ipairs({friend,enemy}) do
-    eq(row:GetAttribute("*type2"),"focus","right click uses the native focus action")
+    if row==friend then
+        eq(row:GetAttribute("*type2"),"attributeNoOp","friendly plain right click opens unified menu instead of auto-focusing")
+    else
+        eq(row:GetAttribute("*type2"),"focus","enemy right click uses the native focus action")
+    end
     eq(row:GetAttribute("*clickbutton2"),nil,"plain right click never forwards to marking")
     for _,modifier in ipairs({"ctrl-","alt-ctrl-","ctrl-shift-","alt-ctrl-shift-"}) do
         eq(row:GetAttribute(modifier.."type2"),"click","Ctrl-right combinations open the marking palette")
@@ -1020,6 +1025,59 @@ eq(NS.HoverIndicator:IsShown(),false,"forbidden nameplate is ignored")
 plate.forbidden=false
 NS.SetHoverUnit(nil)
 eq(NS.HoverIndicator:IsShown(),false,"leaving unit clears world indicator")
+do
+    local friendPlate=newFrame("Frame","TargetsFriendlyPartyPlate");friendPlate:SetSize(100,20)
+    friendPlate.unitToken="nameplate3"
+    friendPlate.GetUnit=function(self) return self.unitToken end
+    local selfPlate=newFrame("Frame","TargetsFriendlySelfPlate");selfPlate:SetSize(100,20)
+    selfPlate.unitToken="player"
+    selfPlate.GetUnit=function(self) return self.unitToken end
+    local oldSelf,oldParty1,oldRaid1,oldRaid2,oldPlate3=live.player,live.party1,live.raid1,live.raid2,live.nameplate3
+    live.player=data("player","Player-Self-Hover","自己","friendly",true)
+    live.party1=data("party1","Player-Party-Hover","队友甲","friendly",true)
+    live.raid1=data("raid1","Player-Self-Hover","自己","friendly",true)
+    live.raid2=data("raid2","Player-Party-Hover","队友甲","friendly",true)
+    live.nameplate3=data("nameplate3","Player-Party-Hover","队友甲","friendly",true)
+    C_NamePlate={
+        GetNamePlateForUnit=function(unit)
+            if unit=="nameplate1" then return plate end
+            if unit=="nameplate3" then return friendPlate end
+            if unit=="player" then return selfPlate end
+            return nil
+        end,
+        GetNamePlates=function() return {plate,friendPlate,selfPlate} end,
+    }
+    NS.DB.friendlyTab="party"
+    NS.BindTiles("friendly",{"player","party1"},5)
+    NS.RefreshTiles()
+    local selfTile=NS.UI.friendly.tiles[1]
+    local partyTile=NS.UI.friendly.tiles[2]
+    partyTile:GetScript("OnEnter")(partyTile)
+    eq(NS.HoverIndicator:IsShown(),true,"party tab friendly portrait shows world hover arrow without namePlateUnitToken")
+    eq(NS.HoverIndicator.point[2],friendPlate,"party tab hover arrow anchors to teammate plate")
+    partyTile:GetScript("OnLeave")(partyTile)
+    eq(NS.HoverIndicator:IsShown(),false,"leaving party friendly portrait hides world hover arrow")
+    selfTile:GetScript("OnEnter")(selfTile)
+    eq(NS.HoverIndicator:IsShown(),true,"party tab self portrait shows hover arrow when personal plate is shown")
+    selfTile:GetScript("OnLeave")(selfTile)
+    friendPlate.unitToken=nil
+    NS.DB.friendlyTab="raid"
+    NS.BindTiles("friendly",{"raid1","raid2"},20)
+    NS.RefreshTiles()
+    local raidSelfTile=NS.UI.friendly.tiles[1]
+    local raidMateTile=NS.UI.friendly.tiles[2]
+    raidMateTile:GetScript("OnEnter")(raidMateTile)
+    eq(NS.HoverIndicator:IsShown(),true,"raid tab friendly portrait shows world hover arrow on fieldless plate")
+    eq(NS.HoverIndicator.point[2],friendPlate,"raid tab hover arrow anchors to raid mate plate")
+    raidMateTile:GetScript("OnLeave")(raidMateTile)
+    raidSelfTile:GetScript("OnEnter")(raidSelfTile)
+    eq(NS.HoverIndicator:IsShown(),true,"raid tab self portrait resolves personal player nameplate")
+    eq(NS.HoverIndicator.point[2],selfPlate,"raid tab self hover arrow anchors to personal nameplate")
+    raidSelfTile:GetScript("OnLeave")(raidSelfTile)
+    eq(NS.HoverIndicator:IsShown(),false,"leaving raid portrait hides world hover arrow")
+    live.player,live.party1,live.raid1,live.raid2,live.nameplate3=oldSelf,oldParty1,oldRaid1,oldRaid2,oldPlate3
+    C_NamePlate={GetNamePlateForUnit=function(unit) return unit=="nameplate1" and plate or nil end}
+end
 -- Marker UI keeps the original source identity and blocks a reused unit alias.
 local menu=NS.MarkerMenu
 NS.BindTiles("enemy",{"nameplate1"},5)
@@ -2302,7 +2360,9 @@ NS.ReadEnemyTarget=savedEnemyTargetReader
         NS.Print=oldPrint
         NS.DB.legacyNameBridgeEnabled=oldEnabled
     end
-    checkFocusClick(friendlyRow,live[friendlyRow.unit])
+    -- Friendly main tiles now open the unified Right-Click menu (which owns its
+    -- own secure Focus button tested in targets_social_menu_test.lua); enemy
+    -- tiles retain direct Right-Click focus & FocusCycle.
     checkFocusClick(enemyRow,live[enemyRow.unit])
     do
         -- This boundary spy checks routing and attribute ownership only. Real

@@ -12,6 +12,7 @@ Kit = Kit or {}
 
 local panel, db
 local startedAt, startedMoney
+local tradeMoneyNet, tradeCount = 0, 0
 local inCombat = false
 local elapsedSinceRefresh = 0
 local DASH = "—"
@@ -126,8 +127,27 @@ function Kit.ResetSession()
     end
     startedAt = Call(GetTime)
     startedMoney = Call(GetMoney)
+    tradeMoneyNet = 0
+    tradeCount = 0
     return true
 end
+
+function Kit.RecordTradeMoney(copperDelta)
+    if not IsNumber(copperDelta) then return false end
+    tradeMoneyNet = tradeMoneyNet + math.floor(copperDelta)
+    tradeCount = tradeCount + 1
+    if panel and panel:IsShown() and not InCombat() then Kit.Refresh() end
+    return true
+end
+
+function Kit.GetTradeSummary()
+    return tradeMoneyNet, tradeCount
+end
+
+MyForeverFieldKitAPI = {
+    RecordTradeMoney = function(copperDelta) return Kit.RecordTradeMoney(copperDelta) end,
+    GetTradeSummary = function() return Kit.GetTradeSummary() end,
+}
 
 -- Label in the muted caption color, value in the primary color: the value is
 -- what the player came to read.
@@ -159,11 +179,15 @@ function Kit.Refresh()
     local duration = IsNumber(now) and IsNumber(startedAt) and now - startedAt or nil
     SetStatus(db.locked and "位置已锁定 · /myfield lock 解锁" or nil)
     local low = durability ~= nil and durability <= 20
+    local moneyLine = Line("收支", Kit.FormatMoney(change))
+    if tradeCount > 0 then
+        moneyLine = moneyLine .. "  " .. Style.Paint("secondary", "交易 " .. Kit.FormatMoney(tradeMoneyNet))
+    end
     panel.body:SetText(table.concat({
         Line("位置", (zone or DASH) .. "  " .. Style.Paint("secondary", coordinates or DASH)),
         Line("背包", (free ~= nil and tostring(free) or DASH) .. " 空格") .. "    "
             .. Line("耐久", low and Style.Paint("warning", tostring(durability) .. "%") or (durability ~= nil and tostring(durability) .. "%" or DASH)),
-        Line("收支", Kit.FormatMoney(change)),
+        moneyLine,
         Line("旅途", Kit.FormatDuration(duration)),
     }, "\n"))
 end

@@ -82,26 +82,101 @@ function NS.SetDetectionEnabled(enabled,quiet)
     return true
 end
 
-local function validPlate(plate,guid)
+local function publicGUID(unit)
+    local guid=NS.Read(UnitGUID,unit)
+    return type(guid)=="string" and guid~="" and guid or nil
+end
+
+local function declaredPlateToken(plate)
+    local ok,forbiddenFn=pcall(function() return plate.IsForbidden end)
+    if not ok or not NS.Public(forbiddenFn) then return false,nil end
+    if forbiddenFn~=nil then
+        if type(forbiddenFn)~="function" then return false,nil end
+        local fok,forbidden=pcall(forbiddenFn,plate)
+        if not fok or not NS.Public(forbidden) or forbidden~=false then return false,nil end
+    end
+    local found
+    for _,field in ipairs({"namePlateUnitToken","unitToken"}) do
+        local tok,value=pcall(function() return plate[field] end)
+        if not tok or not NS.Public(value) then return false,nil end
+        if value~=nil then
+            if not NS.ValidToken(value) then return false,nil end
+            if found and found~=value then return false,nil end
+            found=value
+        end
+    end
+    local gok,getterFn=pcall(function() return plate.GetUnit end)
+    if not gok or not NS.Public(getterFn) then return false,nil end
+    if type(getterFn)=="function" then
+        local uok,value=pcall(getterFn,plate)
+        if not uok or not NS.Public(value) then return false,nil end
+        if value~=nil then
+            if not NS.ValidToken(value) then return false,nil end
+            if found and found~=value then return false,nil end
+            found=value
+        end
+    end
+    return true,found
+end
+
+local function validPlate(plate,guid,verifiedToken)
     if not NS.Public(plate) or (type(plate)~="table" and type(plate)~="userdata") then return nil end
-    local ok,unit=pcall(function()
-        if NS.Read(plate.IsForbidden,plate)==true then return nil end
-        return plate.namePlateUnitToken
-    end)
-    if ok and NS.ValidToken(unit) and NS.Read(UnitGUID,unit)==guid then return plate end
+    local ok,declared=declaredPlateToken(plate)
+    if not ok then return nil end
+    if declared~=nil then
+        return publicGUID(declared)==guid and plate or nil
+    end
+    if verifiedToken and NS.ValidToken(verifiedToken)
+        and publicGUID(verifiedToken)==guid
+        and NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,verifiedToken)==plate then
+        return plate
+    end
+end
+
+local function candidatePlateTokens()
+    local tokens,seen={},{}
+    local function add(token)
+        if NS.ValidToken(token) and token:match("^nameplate%d+$") and not seen[token] then
+            seen[token]=true;tokens[#tokens+1]=token
+        end
+    end
+    local exposed=NS.Read(NS.NameplateTokens)
+    if type(exposed)=="table" then
+        for _,token in ipairs(exposed) do add(token) end
+    end
+    if type(NS.Nameplates)=="table" then
+        for token in pairs(NS.Nameplates) do add(token) end
+    end
+    for i=1,40 do
+        local token="nameplate"..i
+        if publicGUID(token)~=nil or NS.Read(UnitExists,token)==true then add(token) end
+    end
+    return tokens
 end
 
 function NS.FindUnitNameplate(unit)
-    local guid=NS.Read(UnitGUID,unit)
-    if type(guid)~="string" or guid=="" then return nil end
-    local direct=NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,unit)
-    local plate=validPlate(direct,guid)
-    if plate then return plate end
+    if not NS.ValidToken(unit) then return nil end
+    local guid=publicGUID(unit)
+    if not guid then return nil end
+    local getForUnit=C_NamePlate and C_NamePlate.GetNamePlateForUnit
+    local direct=NS.Read(getForUnit,unit)
+    local plate=validPlate(direct,guid,unit)
+    if plate and publicGUID(unit)==guid then return plate end
+    if unit~="player" and publicGUID("player")==guid then
+        plate=validPlate(NS.Read(getForUnit,"player"),guid,"player")
+        if plate and publicGUID(unit)==guid then return plate end
+    end
+    for _,token in ipairs(candidatePlateTokens()) do
+        if publicGUID(token)==guid then
+            plate=validPlate(NS.Read(getForUnit,token),guid,token)
+            if plate and publicGUID(unit)==guid then return plate end
+        end
+    end
     local plates=NS.Read(C_NamePlate and C_NamePlate.GetNamePlates)
     if type(plates)=="table" then
         for _,candidate in ipairs(plates) do
             plate=validPlate(candidate,guid)
-            if plate then return plate end
+            if plate and publicGUID(unit)==guid then return plate end
         end
     end
 end

@@ -5,6 +5,7 @@ local MAX_VISIBLE = 4
 local MAX_QUEUED = 12
 local Notifications = {}
 Notifications.__index = Notifications
+local refresh
 
 local function visibleLimit(manager)
     local limit = manager.maxVisible()
@@ -61,7 +62,11 @@ local function startTimer(manager, item)
     -- Lifetime begins on first display. Paging or priority changes never reset
     -- it, and a previously seen item still expires while it is offscreen.
     manager.after(seconds, function()
-        if manager.timers[item] == token then manager:Dismiss(item) end
+        if manager.timers[item] == token then
+            if removeMatching(manager, function(candidate) return candidate == item end) then
+                refresh(manager, true)
+            end
+        end
     end)
 end
 
@@ -77,7 +82,7 @@ function Notifications:GetPageInfo()
     }
 end
 
-local function refresh(manager, changed, requestedOffset)
+refresh = function(manager, changed, requestedOffset)
     if removeMatching(manager, function(item)
         return not manager.canShow(item.conversationId, item.message)
     end) then changed = true end
@@ -144,13 +149,30 @@ function Notifications:Push(conversationId, message)
     return refresh(self, true)
 end
 
+local function syncLastPushedFor(manager, conversationId)
+    local bestOrder
+    for _, item in ipairs(manager.items) do
+        if item.conversationId == conversationId and (not bestOrder or item.order > bestOrder) then
+            bestOrder = item.order
+        end
+    end
+    manager.lastPushedById[conversationId] = bestOrder
+    if manager.lastPushed and manager.lastPushed.conversationId == conversationId and not bestOrder then
+        manager.lastPushed = nil
+    end
+end
+
 function Notifications:Dismiss(item)
     if not removeMatching(self, function(candidate) return candidate == item end) then return false end
+    if item and item.conversationId then syncLastPushedFor(self, item.conversationId) end
     return refresh(self, true)
 end
 
 function Notifications:DismissConversation(conversationId)
-    if not removeMatching(self, function(item) return item.conversationId == conversationId end) then return false end
+    local hadHistory = self.lastPushedById[conversationId] ~= nil
+    self.lastPushedById[conversationId] = nil
+    if self.lastPushed and self.lastPushed.conversationId == conversationId then self.lastPushed = nil end
+    if not removeMatching(self, function(item) return item.conversationId == conversationId end) then return hadHistory end
     return refresh(self, true)
 end
 
@@ -161,14 +183,24 @@ function Notifications:DismissAll()
     return refresh(self, true, 0)
 end
 
--- Newest popup by arrival, regardless of priority ordering, paging or expiry.
-function Notifications:NewestConversation(exists)
+-- Newest active (non-expired) popup by arrival.
+function Notifications:NewestActiveConversation(exists)
     local best
     for _, item in ipairs(self.items) do
         if (not exists or exists(item.conversationId)) and (not best or item.order > best.order) then best = item end
     end
     if best then return best.conversationId end
+end
+
+-- Newest unhandled popup by arrival order across both active and naturally
+-- expired popups (never letting an older active popup beat a newer expired one).
+function Notifications:NewestConversation(exists)
     local bestId, bestOrder
+    for _, item in ipairs(self.items) do
+        if (not exists or exists(item.conversationId)) and (not bestOrder or item.order > bestOrder) then
+            bestId, bestOrder = item.conversationId, item.order
+        end
+    end
     for conversationId, order in pairs(self.lastPushedById) do
         if (not exists or exists(conversationId)) and (not bestOrder or order > bestOrder) then
             bestId, bestOrder = conversationId, order

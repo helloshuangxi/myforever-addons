@@ -30,6 +30,7 @@ local chatTypes = {
     WHISPER = true, BN_WHISPER = true, PARTY = true, PARTY_LEADER = true,
     RAID = true, RAID_LEADER = true, INSTANCE_CHAT = true, INSTANCE_CHAT_LEADER = true,
     GUILD = true, SAY = true, YELL = true, CHANNEL = true, COMMUNITIES_CHANNEL = true,
+    TRADE = true,
 }
 local function ChatType(value)
     local kind = String(value, 32)
@@ -363,7 +364,7 @@ local function RestoreConversation(old, id, kind, title, target)
     if not Public(old) or type(old) ~= "table" then return result end
     result.updated = math.max(0, Number(old.updated) or 0)
     result.draft = String(old.draft, 4096) or ""
-    result.pinned = DynamicKind(kind) and Public(old.pinned) and old.pinned == true or false
+    result.pinned = Public(old.pinned) and old.pinned == true or false
     result.muted = Public(old.muted) and old.muted == true or false
     if kind == "channel" then
         result.channelZoneID = ChannelZoneID(old.channelZoneID)
@@ -418,6 +419,7 @@ local function RestoreConversation(old, id, kind, title, target)
                         communityAuthorKnown = not staleNativeAuthor and Public(message.communityAuthorKnown) and message.communityAuthorKnown == true or false,
                         communityEdited = Public(message.communityEdited) and message.communityEdited == true or false,
                         communityDeleted = Public(message.communityDeleted) and message.communityDeleted == true or false,
+                        localCard = Public(message.localCard) and message.localCard == true or false,
                     }
                 end
             end
@@ -477,6 +479,7 @@ function NS.InitDB(value)
     -- Blizzard chat line IDs can restart after a login/reload. Never deduplicate
     -- new events against persisted line IDs from a previous UI session.
     seenLines = {}
+    if type(NS.ResetContactPresenceCache) == "function" then NS.ResetContactPresenceCache() end
     NS.lastNotice = nil
     NS.lastIncoming = nil
     NS.accountHistory, NS.historyOwner = nil, nil
@@ -720,9 +723,6 @@ function NS.TogglePin(id)
     local db = EnsureDB()
     local conversation = id and db.conversations[id]
     if not conversation then return false, "未找到会话。" end
-    if not DynamicKind(conversation.kind) then
-        return false, "公会、小队和团队始终置顶；附近是固定会话。"
-    end
     if not conversation.pinned then
         local count = 0
         for _, other in pairs(db.conversations) do if other.pinned then count = count + 1 end end
@@ -871,6 +871,48 @@ function NS.UnreadTotal()
     return total
 end
 
+function NS.GetUnreadWhisperCount(fullCharacterName)
+    local target = CleanTarget(fullCharacterName)
+    if not target then return 0 end
+    local conversation = EnsureDB().conversations[Key("whisper", target)]
+    if not conversation or conversation.muted then return 0 end
+    return math.max(0, math.floor(Number(conversation.unread) or 0))
+end
+
+function NS.AddLocalTradeRecord(fullCharacterName, summaryText, meta)
+    local target = CleanTarget(fullCharacterName)
+    local text = String(summaryText, 2048)
+    if not target or not text or text == "" then return nil, "交易记录内容无效。" end
+    local conversation, _, note = EnsureDynamic("whisper", target)
+    if not conversation then return nil, note end
+    local db = EnsureDB()
+    db.nextMessageID = db.nextMessageID + 1
+    local stamp = Now()
+    local message = {
+        text = text,
+        author = "交易记录",
+        outgoing = false,
+        time = stamp,
+        id = "msg:" .. db.nextMessageID,
+        chatType = "TRADE",
+        localCard = true,
+        profile = {},
+    }
+    if Public(meta) and type(meta) == "table" then
+        local net = Number(meta.netCopper)
+        if net then message.tradeNetCopper = math.floor(net) end
+    end
+    conversation.messages[#conversation.messages + 1] = message
+    if #conversation.messages > MAX_MESSAGES then table.remove(conversation.messages, 1) end
+    conversation.updated = stamp
+    db.deletedContacts[conversation.id] = nil
+    local recent = FindRecent(db, conversation.id)
+    conversation.profile = MergeProfile(recent and recent.profile, conversation.profile)
+    RememberRecent(db, "whisper", conversation.target, conversation.title, conversation.profile)
+    Changed()
+    return conversation, message
+end
+
 local function PlayerNames()
     -- Camelot's NameUtil understands first name + surname. Its own wrapper is
     -- authoritative; the second UnitNameUnmodified result is not guessed to be
@@ -891,12 +933,31 @@ local function PlayerNames()
     return nil, nil
 end
 
+local function PlayerRealm()
+    local normalized = String(Call(GetNormalizedRealmName), 120)
+    if normalized and normalized ~= "" then return normalized end
+    local raw = String(Call(GetRealmName), 120)
+    if raw and raw ~= "" then return (raw:gsub("[%s%-]+", "")) end
+end
+
 local function IsOutgoing(author, guid)
     local playerGUID = String(Call(UnitGUID, "player"), 160)
     local senderGUID = String(guid, 160)
     if playerGUID and senderGUID and playerGUID ~= "" and senderGUID ~= "" then return playerGUID == senderGUID end
     local name, fullName = PlayerNames()
-    return (fullName and FoldCase(author) == FoldCase(fullName)) or (name and FoldCase(author) == FoldCase(name)) or false
+    local foldedAuthor = FoldCase(author)
+    if (fullName and foldedAuthor == FoldCase(fullName)) or (name and foldedAuthor == FoldCase(name)) then
+        return true
+    end
+    local realm = PlayerRealm()
+    if realm and realm ~= "" then
+        local suffix = "-" .. FoldCase(realm)
+        if (fullName and foldedAuthor == FoldCase(fullName) .. suffix)
+            or (name and foldedAuthor == FoldCase(name) .. suffix) then
+            return true
+        end
+    end
+    return false
 end
 
 local function Pack(...) return { n = select("#", ...), ... } end
@@ -1141,6 +1202,7 @@ function NS.HandleEvent(event, ...)
     if conversation.kind == "bnet" then message.historyOwner = NS.historyOwner end
     conversation.messages[#conversation.messages + 1] = message
     if DirectKind(conversation.kind) then
+        if type(NS.NoteContactOnline) == "function" then NS.NoteContactOnline(conversation.id) end
         db.deletedContacts[conversation.id] = nil
         local recent = FindRecent(db, conversation.id)
         conversation.profile = MergeProfile(recent and recent.profile, conversation.profile)

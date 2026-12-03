@@ -139,4 +139,17 @@ SlashCmdList.MYFOREVERFIELDKIT("")
 assert(Kit.panel.body.text:find("%+0金 0银 0铜"), "manual reset creates zero baseline")
 checks = checks + 1
 
+-- Phase 2 trade money bridge integration
+eq(MyForeverFieldKitAPI.RecordTradeMoney(500000), true, "API records valid trade money delta")
+eq(MyForeverFieldKitAPI.RecordTradeMoney({ secret = true }), false, "API rejects secret trade money delta")
+local netTrade, tradeCount = MyForeverFieldKitAPI.GetTradeSummary()
+eq(netTrade, 500000, "trade summary tracks cumulative net copper")
+eq(tradeCount, 1, "trade summary tracks completed trade count")
+assert(Kit.panel.body.text:find("交易 %+50金 0银 0铜"), "panel shows trade money breakdown after a trade")
+checks = checks + 1
+SlashCmdList.MYFOREVERFIELDKIT("reset")
+netTrade, tradeCount = MyForeverFieldKitAPI.GetTradeSummary()
+eq(netTrade, 0, "session reset clears trade money net")
+eq(tradeCount, 0, "session reset clears trade count")
+
 print("fieldkit_test: " .. checks .. " checks passed")

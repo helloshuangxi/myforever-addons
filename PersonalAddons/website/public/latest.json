@@ -5,28 +5,28 @@
   "homepage": "https://afabiaoge.xyz/",
   "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
   "automatic_install": false,
-  "version": "0.10.5",
+  "version": "0.10.9",
   "channel": "trial",
-  "published_at": "2026-11-28",
+  "published_at": "2026-12-03",
   "compatibility": {
     "product": "国服魔兽世界：无限",
     "client": "1.60.1",
     "interface": 16001
   },
   "changes": [
-    "快速回复排除喊话、普通说话（附近）和公共频道消息：Ctrl+X、/wx reply 与快速回复入口仅面向私聊、战网私聊、小队、团队、公会和社区群聊；点击附近或频道提醒泡泡直接打开主聊天窗口查看。",
-    "修复快速回复输入框无光标位置的问题：打开与再聚焦时先完成布局再聚焦并定位光标到草稿末尾，移除输入/聚焦期间的重复重锚与多行内边距冲突，并增加跟随 OnCursorChanged 的闪烁光标与底部聚焦高亮条。"
+    "新增本机微信式交易回执卡片（TradeLog.lua）：玩家间交易完成后，自动在对方私聊会话中记录一条仅存本机的「交易」摘要卡片（金额、物品与附魔明细），绝不发送聊天消息；如安装随身手册则同步记录本次旅途交易收支。",
+    "新增可选跨插件协作接口 MyForeverChatAPI（私聊直达、未读计数查询与交易记账），与「目标选择 0.3.0」联动支持脱战右键友方格直接弹出微信私聊与友方格未读提示点。"
   ],
   "validation": [
-    "15 个 Lua 5.1 文件语法检查与 15 套聊天模拟检查（共 2,221 项断言）通过，覆盖喊话/普通说话/频道消息跳过（含泡泡过期后回退）、气泡左键直开主窗、光标位置定位与闪烁、失焦/输入法组合隐藏及字号切换；模拟检查不等同游戏实测。",
-    "本次没有操作或重载游戏客户端：快速回复在真实客户端中的光标显示、中文输入法组合态与消息收发仍需玩家进游戏验证。",
+    "16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,314 项断言，含新增交易回执与桥接 30 项）全部通过；模拟检查不等同游戏实测。",
+    "本次未在真实客户端执行玩家间交易实测：真实交易确认事件顺序、附魔槽位链接、多窗口未读联动及中文输入法仍需玩家进游戏验证。",
     "真实社区收发与私聊投递仍需相应成员场景验证。"
   ],
   "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
   "download": {
-    "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.5-Trial.zip",
-    "filename": "MyForeverChat-0.10.5-Trial.zip",
-    "size_bytes": 133888,
-    "sha256": "1a016933485e4f55df245269b1960dd00238c020a0f1d7d754db588de6713a98"
+    "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.9-Trial.zip",
+    "filename": "MyForeverChat-0.10.9-Trial.zip",
+    "size_bytes": 143912,
+    "sha256": "e7b4a97da96deda85cf82bd9f9aa3005d7830f900f3171860a7c4118052f5652"
   }
 }

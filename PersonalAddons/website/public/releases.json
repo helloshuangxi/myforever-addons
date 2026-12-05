@@ -1,7 +1,104 @@
 {
   "schema_version": 1,
-  "latest": "0.10.9",
+  "latest": "0.10.12",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverChat",
+      "display_name": "我的微信式聊天",
+      "homepage": "https://afabiaoge.xyz/",
+      "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
+      "automatic_install": false,
+      "version": "0.10.12",
+      "channel": "trial",
+      "published_at": "2026-12-05",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "强化团队、小队、公会、私聊与战网快捷回复窗口的颜色区分，避免多窗并开时发错频道：团队（橙）、小队（蓝）、公会（绿）、私聊（粉紫）、战网（天青）、群聊（靛紫）。",
+        "每个快捷回复窗口均配备频道色外边框、5px 左侧色条、染色顶栏、同色「发送」按钮与聚焦底部高亮条，并将标题改为清晰的 [团队] / [小队] / [公会] / [私聊] 角色名 标签，同时保证深浅主题文字对比度。"
+      ],
+      "validation": [
+        "16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,385 项断言）通过，覆盖团队/小队/公会/私聊快捷窗的外框、顶栏、左侧色条、底色微染、发送按钮差异与深浅主题对比度保护；模拟检查不等同游戏实测。",
+        "本次没有操作或重载游戏客户端：真实游戏内多窗口色彩观感与快捷键手感仍需玩家进游戏验证。",
+        "真实社区收发、玩家交易回执与私聊投递仍需相应场景实测。"
+      ],
+      "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.12-Trial.zip",
+        "filename": "MyForeverChat-0.10.12-Trial.zip",
+        "size_bytes": 146205,
+        "sha256": "c8ce3317ab7a68b047d4b414034edb8aafa19dbbb8cd075f11271fc0f59448fe"
+      }
+    },
+    {
+      "schema_version": 1,
+      "name": "MyForeverChat",
+      "display_name": "我的微信式聊天",
+      "homepage": "https://afabiaoge.xyz/",
+      "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
+      "automatic_install": false,
+      "version": "0.10.11",
+      "channel": "trial",
+      "published_at": "2026-12-05",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "因系统/游戏客户端占用 Ctrl+G，将公会快捷聊天快捷键调整为 Ctrl+Q（同步更新会话内快捷键接管、输入框内快捷键、公会泡泡提示与登录提示）。",
+        "其余快捷聊天键位保持不变：Ctrl+P 小队、Ctrl+T 团队、Ctrl+X 仅私聊并按栈叠加多个不同人、Ctrl+C 按栈逐个关闭。"
+      ],
+      "validation": [
+        "16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,334 项断言）通过，覆盖 Ctrl+Q 打开公会快捷聊天、输入框内同帧去重及公会泡泡提示；模拟检查不等同游戏实测。",
+        "本次没有操作或重载游戏客户端：游戏内 Ctrl+Q 快捷键触发与系统按键兼容仍需玩家进游戏验证。",
+        "真实社区收发、玩家交易回执与私聊投递仍需相应场景实测。"
+      ],
+      "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.11-Trial.zip",
+        "filename": "MyForeverChat-0.10.11-Trial.zip",
+        "size_bytes": 145185,
+        "sha256": "8f437eb5f578e3e46d88080d37ccf4ebbd22f6c6dd432e59aa776bac750d8f1e"
+      }
+    },
+    {
+      "schema_version": 1,
+      "name": "MyForeverChat",
+      "display_name": "我的微信式聊天",
+      "homepage": "https://afabiaoge.xyz/",
+      "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
+      "automatic_install": false,
+      "version": "0.10.10",
+      "channel": "trial",
+      "published_at": "2026-12-05",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "新增频道专用快捷聊天快捷键：Ctrl+P 打开小队快捷聊天，Ctrl+G 打开公会快捷聊天，Ctrl+T 打开团队快捷聊天（仅作会话内临时低优先级接管，不修改保存的按键设置；窗口已开时再次按下直接聚焦置前，不重复开窗）。",
+        "Ctrl+X 调整为仅打开私聊（角色私聊与战网私聊），不再打开公会、小队、团队或公共频道；多次按 Ctrl+X 按堆栈依次打开多个不同人的私聊快捷窗口，不会误关已打开的窗口。",
+        "Ctrl+C 按堆栈后进先出（LIFO）顺序逐个关闭快捷聊天窗口（最后打开的窗口最先关闭并保留草稿；复制弹窗内仍保留原生 Ctrl+C 复制），并同步更新提醒泡泡快捷键提示。"
+      ],
+      "validation": [
+        "16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,334 项断言）通过，覆盖 Ctrl+P/G/T 打开小队/公会/团队快捷聊天、Ctrl+X 仅打开私聊并多次按栈叠加不同人、Ctrl+C 逐个 LIFO 关闭与复制窗保留原生 Ctrl+C；模拟检查不等同游戏实测。",
+        "本次没有操作或重载游戏客户端：真实客户端内 Ctrl+P/G/T/X/C 快捷键触发、多私聊窗口排布与战斗中按键交互仍需玩家进游戏验证。",
+        "真实社区收发、玩家交易回执与私聊投递仍需相应场景实测。"
+      ],
+      "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.10-Trial.zip",
+        "filename": "MyForeverChat-0.10.10-Trial.zip",
+        "size_bytes": 144975,
+        "sha256": "41ac23c5aa72ebc93a75c16cfeefff9569c65fbd624fe4b266c90ee571f7045e"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverChat",

@@ -4,8 +4,10 @@ local base="_forever_/Interface/AddOns/MyForeverChat/"
 local frames, overrides, timers={}, {}, {}
 local combat, control, shift, alt, meta=false,false,false,false,false
 local activated, closed, quickOpen, quickFocused = 0, 0, false, false
+local openedChannels = {}
 local NS={
     QuickReply=function() activated=activated+1 end,
+    OpenQuickReply=function(id) openedChannels[#openedChannels+1]=id; return true end,
     CloseTopWindow=function() closed=closed+1; return true end,
     IsQuickReplyOpen=function() return quickOpen end,
     HasEnterFocusTarget=function() return quickOpen end,
@@ -85,20 +87,28 @@ check(#overrides==0 and frames[1].events.PLAYER_REGEN_ENABLED,"combat login defe
 frames[1].scripts.OnEvent(frames[1],"PLAYER_REGEN_ENABLED")
 check(#overrides==0,"premature combat event cannot modify binding")
 combat=false; frames[1].scripts.OnEvent(frames[1],"PLAYER_REGEN_ENABLED")
-check(#overrides==2 and overrides[1].key=="CTRL-X" and overrides[1].action=="MYFOREVERCHAT_QUICKREPLY"
-    and overrides[2].key=="CTRL-C" and overrides[2].action=="MYFOREVERCHAT_CLOSE",
-    "registers requested CTRL-X quick reply and CTRL-C LIFO close actions")
-check(not overrides[1].priority and not overrides[2].priority and not frames[1].events.PLAYER_REGEN_ENABLED,
+check(#overrides==5
+    and overrides[1].key=="CTRL-X" and overrides[1].action=="MYFOREVERCHAT_QUICKREPLY"
+    and overrides[2].key=="CTRL-P" and overrides[2].action=="MYFOREVERCHAT_QUICKPARTY"
+    and overrides[3].key=="CTRL-Q" and overrides[3].action=="MYFOREVERCHAT_QUICKGUILD"
+    and overrides[4].key=="CTRL-T" and overrides[4].action=="MYFOREVERCHAT_QUICKRAID"
+    and overrides[5].key=="CTRL-C" and overrides[5].action=="MYFOREVERCHAT_CLOSE",
+    "registers requested CTRL-X/P/Q/T quick reply and CTRL-C LIFO close actions")
+check(not overrides[1].priority and not overrides[2].priority and not overrides[3].priority
+    and not overrides[4].priority and not overrides[5].priority and not frames[1].events.PLAYER_REGEN_ENABLED,
     "low-priority session overrides leave no pending combat listener")
 NS.InstallQuickReplyShortcut()
-check(#overrides==2 and #frames==1,"installation is idempotent")
+check(#overrides==5 and #frames==1,"installation is idempotent")
 local editor={focus=true,text="草稿保持不变",ClearFocus=function(self) self.focus=false end}
 NS.HandleShortcutKey(editor,"X")
-check(activated==0 and closed==0 and editor.focus,"ordinary X is untouched")
-control=true; shift=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); shift=false
-alt=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); alt=false
-meta=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); meta=false
-check(activated==0 and closed==0 and editor.focus,"other modifiers are untouched")
+NS.HandleShortcutKey(editor,"P")
+NS.HandleShortcutKey(editor,"Q")
+NS.HandleShortcutKey(editor,"T")
+check(activated==0 and closed==0 and #openedChannels==0 and editor.focus,"ordinary X/P/Q/T are untouched")
+control=true; shift=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); NS.HandleShortcutKey(editor,"P"); shift=false
+alt=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); NS.HandleShortcutKey(editor,"Q"); alt=false
+meta=true; NS.HandleShortcutKey(editor,"X"); NS.HandleShortcutKey(editor,"C"); NS.HandleShortcutKey(editor,"T"); meta=false
+check(activated==0 and closed==0 and #openedChannels==0 and editor.focus,"other modifiers are untouched")
 local copyEditor={focus=true,allowNativeCopy=true,ClearFocus=function(self) self.focus=false end}
 NS.HandleShortcutKey(copyEditor,"C")
 check(closed==0 and copyEditor.focus,"copy dialog preserves native Ctrl-C")
@@ -109,12 +119,24 @@ check(closed==1,"same physical Ctrl-C cannot close two stacked windows in one fr
 nextFrame(); NS.RunCloseWindowShortcut()
 check(closed==2,"next Ctrl-C closes the next window on the stack")
 editor.focus=true
+NS.HandleShortcutKey(editor,"P"); NS.RunQuickChannelShortcut("group")
+check(#openedChannels==1 and openedChannels[1]=="group" and not editor.focus,"Ctrl-P opens party quick chat once per frame")
+editor.focus=true
+NS.HandleShortcutKey(editor,"Q"); NS.RunQuickChannelShortcut("guild")
+check(#openedChannels==2 and openedChannels[2]=="guild" and not editor.focus,"Ctrl-Q opens guild quick chat once per frame")
+editor.focus=true
+NS.HandleShortcutKey(editor,"T"); NS.RunQuickChannelShortcut("raid")
+check(#openedChannels==3 and openedChannels[3]=="raid" and not editor.focus,"Ctrl-T opens raid quick chat once per frame")
+NS.RunQuickChannelShortcut("say")
+check(#openedChannels==3,"channel shortcut rejects non-team/guild targets")
+nextFrame()
+editor.focus=true
 NS.HandleShortcutKey(editor,"X")
 check(activated==1 and not editor.focus and editor.text=="草稿保持不变","Ctrl-X clears own field focus without editing text")
 NS.RunQuickReplyShortcut()
 check(activated==1,"same physical key cannot trigger twice in one frame")
 nextFrame(); combat=true; NS.RunQuickReplyShortcut()
-check(activated==2 and #overrides==2,"existing shortcut operates in combat without rebinding")
+check(activated==2 and #overrides==5,"existing shortcut operates in combat without rebinding")
 nextFrame(); NS.RunQuickReplyShortcut()
 check(activated==3,"next keypress remains responsive")
 -- Enter bridge operates even in combat, ignores non-empty/slash/reply native opens, and prevents same-frame bounce.

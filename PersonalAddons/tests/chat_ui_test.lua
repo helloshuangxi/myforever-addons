@@ -88,6 +88,7 @@ function methods:GetUnboundedStringWidth() return widthChars(self:GetText())*8 e
 function methods:GetStringHeight() return math.max(1,math.ceil(self:GetUnboundedStringWidth()/math.max(1,self:GetWidth())))*16 end
 function methods:SetTextColor(...) self.textColor={...} end
 function methods:SetBackdropColor(...) self.color={...} end
+function methods:SetBackdropBorderColor(...) self.borderColor={...} end
 function methods:SetEnabled(v) self.enabled=v end
 function methods:IsEnabled() return self.enabled end
 function methods:SetAlpha(v) self.alpha=v end
@@ -137,7 +138,7 @@ function methods:Hide()
     if old and self.scripts.OnHide then self.scripts.OnHide(self) end
 end
 function methods:SetShown(v) if v then self:Show() else self:Hide() end end
-local noop={"SetBackdrop","SetBackdropBorderColor","SetFont","SetJustifyH","SetJustifyV","SetFontObject","SetAutoFocus",
+local noop={"SetBackdrop","SetFont","SetJustifyH","SetJustifyV","SetFontObject","SetAutoFocus",
     "SetMaxLines","SetWordWrap","SetNonSpaceWrap","SetHyperlinksEnabled","RegisterForClicks","SetFrameStrata","SetClampedToScreen",
     "EnableMouse","EnableMouseWheel","SetMovable","SetResizable","SetResizeBounds","SetMaxLetters","SetMultiLine","SetMaxBytes",
     "SetCountInvisibleLetters","RegisterForDrag","StartMoving","StopMovingOrSizing","StartSizing","HighlightText","SetOwner","SetHyperlink"}
@@ -760,9 +761,16 @@ NS.MinimizeUI(); NS.ClearNotifications(); NS.QuickReply()
 check(shortcutComposer.conversationId=="whisper:快捷乙-家族" and shortcutComposer.editor:GetText()=="不要剪切这段草稿",
     "no-bubble fallback restores recent private conversation's own draft")
 NS.db.lastWhisperId="whisper:missing"; NS.MinimizeUI(); NS.QuickReply()
-check(shortcutComposer:IsShown() and NS.db.conversations[shortcutComposer.conversationId],"missing last private conversation safely opens an existing target")
+check(shortcutComposer:IsShown() and NS.db.conversations[shortcutComposer.conversationId]
+    and (NS.db.conversations[shortcutComposer.conversationId].kind=="whisper" or NS.db.conversations[shortcutComposer.conversationId].kind=="bnet"),
+    "missing last private conversation safely opens an existing private target")
+local firstOpenedId=shortcutComposer.conversationId
 NS.QuickReply()
-check(not panel:IsShown() and not shortcutComposer:IsShown(),"shown compact window minimizes when no unopened bubbles remain")
+check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId~=firstOpenedId
+    and (NS.db.conversations[ui.quickReplyStack[2].conversationId].kind=="whisper"
+        or NS.db.conversations[ui.quickReplyStack[2].conversationId].kind=="bnet"),
+    "repeated Ctrl-X pushes the next unopened private conversation onto the stack instead of minimizing")
+NS.MinimizeUI()
 check(#sent==sentBeforeShortcut,"all shortcut paths open or minimize without sending any chat")
 NS.MinimizeUI(); NS.ClearNotifications()
 for i=1,6 do chat("CHAT_MSG_WHISPER","队列"..i,"队列"..i.."-家族",5100+i) end
@@ -838,13 +846,15 @@ check(ui.toasts[1].title:GetText():find("[公会]",1,true) and distinct(ui.toast
     and contrast(ui.toasts[1].preview.textColor,ui.toasts[1].color)>=4.5,
     "notification bubbles carry a readable category label and distinct color")
 NS.QuickReply()
-check(ui.quickReply.conversationId=="guild","quick reply follows newest arrival even when priority puts it at the top")
+check(ui.quickReply.conversationId=="whisper:颜色私聊-家族","Ctrl+X skips guild and opens private whisper only")
+NS.RunQuickChannelShortcut("guild"); nextFrame()
+check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="guild","Ctrl+Q opens guild quick chat alongside whisper")
 check(#sent==sentBeforeShortcut,"category display and quick reply never send chat on their own")
 -- Sender identity and available profile details belong to each message, not its channel.
 local originalMessageProfile=NS.GetMessageProfile
 NS.GetMessageProfile=function() return {level=32,className="法师",classToken="MAGE"} end
-for index,case in ipairs({{"guild","CHAT_MSG_GUILD",20},{"group","CHAT_MSG_PARTY",60},
-    {"raid","CHAT_MSG_RAID",60},{"channel:综合","CHAT_MSG_CHANNEL",20}}) do
+for index,case in ipairs({{"guild","CHAT_MSG_GUILD",20,"Ctrl+Q"},{"group","CHAT_MSG_PARTY",60,"Ctrl+P"},
+    {"raid","CHAT_MSG_RAID",60,"Ctrl+T"},{"channel:综合","CHAT_MSG_CHANNEL",20,"左键查看"}}) do
     NS.SetChannelRemindersEnabled(case[2]=="CHAT_MSG_CHANNEL")
     NS.ClearNotifications(); NS.MinimizeUI()
     chat(case[2],"发言内容","发言家族 发言名字",7100+index,"Player-Speaker",1,"综合")
@@ -852,7 +862,7 @@ for index,case in ipairs({{"guild","CHAT_MSG_GUILD",20},{"group","CHAT_MSG_PARTY
     check(toast:IsShown() and toast.sender:GetText()=="发言家族 发言名字" and not toast.senderDetail and not toast.hint,
         "compact public/team bubble keeps sender visible without persistent detail or operation rows: "..case[1])
     toast.scripts.OnEnter(toast)
-    local expectedAction=case[2]=="CHAT_MSG_CHANNEL" and "左键查看" or "Ctrl+X"
+    local expectedAction=case[4]
     check(GameTooltip:IsOwned(toast) and GameTooltip:GetText():find("发言家族 发言名字",1,true)
         and GameTooltip:GetText():find("32级 · 法师",1,true) and GameTooltip:GetText():find(expectedAction,1,true)
         and GameTooltip:GetText():find("滚轮",1,true) and GameTooltip:GetText():find("右键",1,true),
@@ -1369,8 +1379,8 @@ do
     panel.communityCreate.scripts.OnClick(panel.communityCreate)
     check(CommunitiesFrame:IsShown() and not panel:IsShown() and #clubSends==0,
         "create/join exposes native community UI without overlay, sending or silently creating a group")
-    NS.QuickReply(); ui.render(); expandReply()
-    check(panel:IsShown(),"quick reply reopens the plugin after native create/join handoff")
+    NS.ToggleUI(); ui.render()
+    check(panel:IsShown(),"toggle reopens the plugin after native create/join handoff")
     panel.clubsTab.scripts.OnClick(panel.clubsTab)
     joined=true
     history["10:101"]={raw(1,"已有群历史",false),raw(2,"重复文本",true),raw(3,"未知作者消息",false,true)}
@@ -1400,7 +1410,7 @@ do
         "native management selects the current community and stream")
     check(not panel:IsShown() and a.draft=="管理前保留的群草稿",
         "native community management removes plugin overlay while preserving the current draft")
-    NS.QuickReply(); ui.render(); expandReply()
+    NS.OpenQuickReply(a.id); ui.render(); expandReply()
     check(panel:IsShown() and NS.GetSelected()==a and panel.editor:GetText()=="管理前保留的群草稿",
         "quick reply returns from native management to the selected group and its unchanged draft")
     InCombatLockdown=function() return true end
@@ -1428,7 +1438,7 @@ do
     inviteAllowed=true; panel.inviteClub.scripts.OnClick(panel.inviteClub)
     check(invitationTarget==a.id and not panel:IsShown() and #clubSends==0 and a.draft=="管理前保留的群草稿",
         "successful invite handoff targets the current group, exposes native UI and preserves unsent text")
-    NS.QuickReply(); ui.render(); expandReply()
+    NS.OpenQuickReply(a.id); ui.render(); expandReply()
     check(panel:IsShown() and NS.GetSelected()==a and panel.editor:GetText()=="管理前保留的群草稿",
         "quick reply returns to the group draft after invitation handoff")
     NS.Communities.OpenInvite=originalInvite
@@ -2062,7 +2072,7 @@ do
         "clicking say/yell bubble opens main window to nearby instead of quick reply")
     NS.MinimizeUI(); NS.ClearNotifications()
 
-    -- When eligible chat arrives before say/yell/channel, Ctrl+X skips the excluded ones.
+    -- When guild, whisper, say, yell and channel arrive, Ctrl+X opens ONLY private whisper; Ctrl+Q opens guild.
     chat("CHAT_MSG_GUILD","公会集合","公会伙伴",18010)
     chat("CHAT_MSG_WHISPER","私聊一下","目标好友-家族",18011)
     chat("CHAT_MSG_SAY","路过说话","路人丁",18012)
@@ -2070,25 +2080,28 @@ do
     chat("CHAT_MSG_CHANNEL","交易广告","商人己",18014,"Player-F",2,"交易")
     NS.QuickReply()
     check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
-        "Ctrl+X skips newer say, yell and channel popups and targets the newest whisper")
-    -- Opening whisper dismissed it; next Ctrl+X opens the remaining unhandled guild popup.
-    q:Hide()
+        "Ctrl+X skips say, yell, channel and guild and targets the newest private whisper")
+    -- With only one private conversation open, pressing Ctrl+X again does NOT open guild or close the open whisper.
     NS.QuickReply()
-    check(q:IsShown() and q.conversationId=="guild",
-        "after handling whisper, Ctrl+X opens the remaining unhandled guild popup instead of stale whisper")
-    -- Even after all popups naturally expire, Ctrl+X skips say/yell/channel and opens the last eligible popup.
+    check(#ui.quickReplyStack==1 and q:IsShown() and q.conversationId=="whisper:目标好友-家族",
+        "Ctrl+X does not open guild or close already-open private chat when no other private chat exists")
+    -- Ctrl+Q opens guild directly alongside or after closing whisper.
+    q:Hide()
+    NS.RunQuickChannelShortcut("guild"); nextFrame()
+    check(q:IsShown() and q.conversationId=="guild","Ctrl+Q opens guild quick reply directly")
+    -- Even after all popups naturally expire, Ctrl+X still skips guild/say/yell/channel and opens the last private popup.
     q:Hide(); NS.ClearNotifications()
-    chat("CHAT_MSG_GUILD","过期测试公会","公会伙伴",18015)
     chat("CHAT_MSG_WHISPER","过期测试私聊","目标好友-家族",18016)
+    chat("CHAT_MSG_GUILD","过期测试公会","公会伙伴",18015)
     chat("CHAT_MSG_SAY","过期测试说话","路人丁",18017)
     expire()
     NS.QuickReply()
     check(q:IsShown() and q.conversationId=="whisper:目标好友-家族",
-        "expired popup fallback still skips say, yell and channel in favor of last eligible popup")
-    -- When selected is channel and lastWhisperId is cleared, ReplyRecent falls back to most recent eligible conversation.
+        "expired popup fallback skips guild, say, yell and channel and opens private whisper")
+    -- When selected is channel and lastWhisperId is cleared, ReplyRecent falls back to most recent private conversation.
     q:Hide(); NS.ClearNotifications(); NS.db.lastWhisperId=nil; NS.Select("channel:交易")
-    check(NS.ReplyRecent() and q:IsShown() and q.conversationId~="say" and NS.db.conversations[q.conversationId].kind~="channel",
-        "ReplyRecent falls back to recent eligible conversation instead of selected channel")
+    check(NS.ReplyRecent() and q:IsShown() and NS.db.conversations[q.conversationId].kind=="whisper",
+        "ReplyRecent falls back to recent private conversation instead of selected channel")
 
     -- Cursor position, blinking caret, focus highlight, and IME handling in quick reply.
     q:Hide()
@@ -2214,33 +2227,76 @@ do
     fq.editor.scripts.OnEnterPressed(fq.editor); nextFrame()
     check(#sent==sentBeforeFlood+3 and sent[#sent].kind=="PARTY" and sent[#sent].message=="小窗也能发",
         "quick reply sends immediately on Enter even during rapid party message flood")
-    -- Even when another quick reply is already open and a newer 20s guild popup
-    -- expired while an older 60s whisper popup is still visible, Ctrl+X opens
-    -- the truly newest popup (guild) alongside the open quick reply.
+    -- Dedicated channel shortcuts (Ctrl+P party, Ctrl+Q guild, Ctrl+T raid) and
+    -- private-only stacked Ctrl+X + LIFO Ctrl+C close.
     NS.MinimizeUI(); NS.ClearNotifications(); expire()
-    NS.OpenQuickReply(w1.id)
-    chat("CHAT_MSG_WHISPER","旧的60秒私聊",w2.target,19201)
-    chat("CHAT_MSG_GUILD","更新的20秒公会","公会测试员",19202)
-    -- Expire only the 20-second guild timer while leaving the 60-second whisper visible.
-    local remaining={}
-    for _,t in ipairs(timers) do
-        if t.delay==20 then t.fn() else remaining[#remaining+1]=t end
-    end
-    timers=remaining
-    check(ui.toasts[1]:IsShown() and ui.toasts[1].conversationId==w2.id,
-        "older 60s whisper popup remains visible after newer 20s guild popup expires")
+    chat("CHAT_MSG_PARTY", "小队集合", "队友甲", 19200)
+    chat("CHAT_MSG_GUILD", "公会开组", "公会测试员", 19201)
+    chat("CHAT_MSG_RAID", "团本准备", "团长乙", 19202)
+    -- Ctrl+P / Ctrl+Q / Ctrl+T open party, guild and raid quick replies without duplicating.
+    NS.RunQuickChannelShortcut("group"); nextFrame()
+    check(#ui.quickReplyStack==1 and ui.quickReplyStack[1].conversationId=="group" and ui.quickReplyStack[1].editor:HasFocus(),
+        "Ctrl+P opens and focuses party quick chat")
+    control=true; ui.quickReplyStack[1].editor.scripts.OnKeyDown(ui.quickReplyStack[1].editor,"Q"); control=false; nextFrame()
+    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="guild" and ui.quickReplyStack[2].editor:HasFocus(),
+        "Ctrl+Q from focused editor opens guild quick chat alongside party")
+    control=true; ui.quickReplyStack[2].editor.scripts.OnKeyDown(ui.quickReplyStack[2].editor,"T"); control=false; nextFrame()
+    check(#ui.quickReplyStack==3 and ui.quickReplyStack[3].conversationId=="raid" and ui.quickReplyStack[3].editor:HasFocus(),
+        "Ctrl+T from focused editor opens raid quick chat alongside party and guild")
+    NS.RunQuickChannelShortcut("group"); nextFrame()
+    check(#ui.quickReplyStack==3 and ui.quickReplyStack[1].editor:HasFocus(),
+        "re-pressing Ctrl+P focuses existing party window without opening a duplicate")
+    -- Ctrl+C closes raid -> guild -> party one by one in LIFO order.
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="guild","first Ctrl+C closes raid")
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==1 and ui.quickReplyStack[1].conversationId=="group","second Ctrl+C closes guild")
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==0,"third Ctrl+C closes party")
+
+    -- Ctrl+X opens ONLY private whispers, pushing different people onto the stack on repeated presses.
+    NS.InitDB({shown=false}); NS.MinimizeUI(); NS.ClearNotifications(); expire()
+    chat("CHAT_MSG_GUILD", "公会最新消息", "公会测试员", 19205)
+    chat("CHAT_MSG_PARTY", "小队最新消息", "队友丙", 19206)
+    chat("CHAT_MSG_RAID", "团队最新消息", "团长丁", 19207)
+    check(not NS.QuickReply() and #ui.quickReplyStack==0,
+        "Ctrl+X opens nothing when only guild, party and raid messages exist")
+    chat("CHAT_MSG_WHISPER", "一号私聊", "私聊甲-一区", 19211)
+    chat("CHAT_MSG_WHISPER", "二号私聊", "私聊乙-一区", 19212)
+    chat("CHAT_MSG_WHISPER", "三号私聊", "私聊丙-一区", 19213)
+    chat("CHAT_MSG_GUILD", "更晚的公会消息", "公会测试员", 19214)
     NS.QuickReply()
-    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="guild",
-        "Ctrl+X opens the newer expired guild popup alongside w1 instead of older active whisper or minimizing")
-    -- Muted conversation is skipped by Ctrl+X even if it popped up before being muted.
+    check(#ui.quickReplyStack==1 and ui.quickReplyStack[1].conversationId=="whisper:私聊丙-一区",
+        "1st Ctrl+X skips newer guild message and pushes newest private sender (丙)")
+    NS.QuickReply()
+    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="whisper:私聊乙-一区",
+        "2nd Ctrl+X pushes second private sender (乙) onto stack")
+    NS.QuickReply()
+    check(#ui.quickReplyStack==3 and ui.quickReplyStack[3].conversationId=="whisper:私聊甲-一区",
+        "3rd Ctrl+X pushes third private sender (甲) onto stack")
+    -- Pressing Ctrl+X again when all private chats are already open keeps all 3 open (never wipes stack).
+    check(not NS.QuickReply() and #ui.quickReplyStack==3,
+        "extra Ctrl+X when all private chats are open keeps existing stack open without duplicating")
+    -- Ctrl+C closes private windows one by one in LIFO order: 甲 -> 乙 -> 丙.
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==2 and ui.quickReplyStack[2].conversationId=="whisper:私聊乙-一区",
+        "1st Ctrl+C closes top of private stack (甲)")
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==1 and ui.quickReplyStack[1].conversationId=="whisper:私聊丙-一区",
+        "2nd Ctrl+C closes next private window (乙)")
+    NS.RunCloseWindowShortcut(); nextFrame()
+    check(#ui.quickReplyStack==0,"3rd Ctrl+C closes final private window (丙)")
+
+    -- Muted private conversation is skipped ahead of unmuted private popup.
     NS.MinimizeUI(); NS.ClearNotifications(); expire()
-    chat("CHAT_MSG_WHISPER","未静音私聊",w2.target,19203)
-    chat("CHAT_MSG_GUILD","随后被静音的公会","公会测试员",19204)
-    NS.ToggleMute("guild")
+    chat("CHAT_MSG_WHISPER", "未静音私聊", "私聊甲-一区", 19220)
+    chat("CHAT_MSG_WHISPER", "随后被静音私聊", "私聊乙-一区", 19221)
+    NS.ToggleMute("whisper:私聊乙-一区")
     NS.QuickReply()
-    check(ui.quickReplyStack[#ui.quickReplyStack].conversationId==w2.id,
-        "Ctrl+X skips muted guild popup and opens the newest unmuted popup")
-    NS.ToggleMute("guild")
+    check(ui.quickReplyStack[#ui.quickReplyStack].conversationId=="whisper:私聊甲-一区",
+        "Ctrl+X skips muted private popup and opens newest unmuted private chat")
+    NS.ToggleMute("whisper:私聊乙-一区")
+    w1=NS.OpenWhisper("多窗甲-一区"); w2=NS.OpenWhisper("多窗乙-一区")
 
     -- Multi-window live presence regression: when a second quick-reply window
     -- opens for an online contact whose RecentAllies cache is stale false or
@@ -2288,6 +2344,38 @@ do
     check(#sent == sentBeforeWin2 + 2 and sent[#sent].target == "多窗三号-队友" and sent[#sent].message == "发给旧缓存队友",
         "pressing Enter in stale RecentAllies second window sends immediately")
     C_RecentAllies, C_FriendList.GetFriendInfo, C_FriendList.IsLegacyFriendSystemEnabled = savedAllies, savedFriendGet, savedFriendLegacy
+
+    -- Quick-reply windows for raid, party, guild and whisper must be visually
+    -- unmistakable: distinct borders, headers, left stripes, frame tints, send
+    -- buttons, and readable [channel] titles across both dark and light themes.
+    NS.MinimizeUI(); NS.ClearNotifications(); NS.ResetAppearance()
+    NS.OpenQuickReply("raid")
+    NS.OpenQuickReply("group")
+    NS.OpenQuickReply("guild")
+    NS.OpenQuickReply(w1.id)
+    local qRaid, qParty, qGuild, qWhisper = ui.quickReplyStack[1], ui.quickReplyStack[2], ui.quickReplyStack[3], ui.quickReplyStack[4]
+    check(qRaid.title:GetText()=="[团队]" and qParty.title:GetText()=="[小队]"
+        and qGuild.title:GetText()=="[公会]" and qWhisper.title:GetText()=="[私聊] "..w1.title,
+        "quick reply titles display clear [channel] tags for raid, party, guild and whisper")
+    local qAll = { qRaid, qParty, qGuild, qWhisper }
+    for i = 1, #qAll do
+        for j = i + 1, #qAll do
+            check(distinct(qAll[i].borderColor, qAll[j].borderColor), "quick reply borders use distinct channel colors")
+            check(distinct(qAll[i].typeStripe.colorTexture, qAll[j].typeStripe.colorTexture), "quick reply left stripes use distinct channel colors")
+            check(distinct(qAll[i].headerBar.colorTexture, qAll[j].headerBar.colorTexture), "quick reply header bars use distinct channel colors")
+            check(distinct(qAll[i].send.color, qAll[j].send.color), "quick reply send buttons use distinct channel colors")
+            check(distinct(qAll[i].color, qAll[j].color), "quick reply outer frames carry distinct channel tints")
+        end
+        check(contrast(qAll[i].title.textColor, qAll[i].headerBar.colorTexture) >= 4.5, "quick reply title stays readable on dark theme")
+        check(contrast(qAll[i].send.label.textColor, qAll[i].send.color) >= 4.5, "quick reply send button label stays readable")
+        check(contrast(qAll[i].preview.textColor, qAll[i].color) >= 4.5, "quick reply preview stays readable on channel tint")
+    end
+    NS.UpdateAppearance({ background={1,1,1}, accent={0.92,0.92,0.92}, theme="custom" })
+    for i = 1, #qAll do
+        check(contrast(qAll[i].title.textColor, qAll[i].headerBar.colorTexture) >= 4.5, "quick reply title stays readable on custom light theme")
+        check(contrast(qAll[i].preview.textColor, qAll[i].color) >= 4.5, "quick reply preview stays readable on custom light theme")
+    end
+    NS.ResetAppearance()
 
     expire()
     NS.GetContactPresence,IsInGroup=oldPresence,oldParty

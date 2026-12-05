@@ -112,16 +112,16 @@ local function blend(a,b,amount)
     return {a[1]+(b[1]-a[1])*amount,a[2]+(b[2]-a[2])*amount,a[3]+(b[3]-a[3])*amount}
 end
 local chatStyles = {
-    GUILD={label="公会",color={0.30,0.82,0.45,1}},
-    PARTY={label="小队",color={0.38,0.62,1.00,1}},
-    RAID={label="团队",color={1.00,0.58,0.22,1}},
+    GUILD={label="公会",color={0.24,0.88,0.42,1}},
+    PARTY={label="小队",color={0.36,0.64,1.00,1}},
+    RAID={label="团队",color={1.00,0.50,0.14,1}},
     INSTANCE_CHAT={label="副本",color={0.26,0.83,0.74,1}},
-    WHISPER={label="私聊",color={0.88,0.50,0.91,1}},
-    BN_WHISPER={label="通行证",color={0.31,0.79,1.00,1}},
+    WHISPER={label="私聊",color={0.94,0.46,0.94,1}},
+    BN_WHISPER={label="通行证",color={0.18,0.85,1.00,1}},
     SAY={label="附近",color={0.76,0.80,0.82,1}},
     YELL={label="喊话",color={1.00,0.36,0.34,1}},
     CHANNEL={label="频道",color={0.89,0.74,0.40,1}},
-    COMMUNITIES_CHANNEL={label="群聊",color={0.64,0.65,1.00,1}},
+    COMMUNITIES_CHANNEL={label="群聊",color={0.62,0.64,1.00,1}},
     TRADE={label="交易",color={0.96,0.76,0.24,1}},
 }
 local kindChatTypes={guild="GUILD",group="PARTY",raid="RAID",whisper="WHISPER",bnet="BN_WHISPER",say="SAY",channel="CHANNEL",club="COMMUNITIES_CHANNEL"}
@@ -1462,11 +1462,22 @@ local function isQuickReplyFrameOpen(f)
         and NS.db~=nil and NS.db.conversations[f.conversationId]==f.conversation
         and canQuickReplyId(f.conversationId)
 end
+local function paintTexture(tex,color,alpha)
+    if not tex or not color then return end
+    local a=alpha or color[4] or 1
+    if tex.SetColorTexture then
+        tex:SetColorTexture(color[1],color[2],color[3],a)
+    else
+        tex:SetTexture("Interface\\Buttons\\WHITE8X8")
+        if tex.SetVertexColor then tex:SetVertexColor(color[1],color[2],color[3],a) end
+    end
+end
 local function syncQuickCaret(f,resetBlink)
     if not f or not f.caret then return end
     local focused=f:IsShown() and f.editor:HasFocus()
+    local accent=f.channelAccent or C.green
     if f.focusLine then
-        if f.focusLine.SetColorTexture then f.focusLine:SetColorTexture(unpack(C.green)) end
+        paintTexture(f.focusLine,accent,1)
         f.focusLine:SetShown(focused)
     end
     local ime=f.editor.IsInIMECompositionMode and f.editor:IsInIMECompositionMode()
@@ -1475,8 +1486,8 @@ local function syncQuickCaret(f,resetBlink)
         return
     end
     local size=options().fontSize
-    local color=readable(C.text,C.hover)
-    if f.caret.SetColorTexture then f.caret:SetColorTexture(unpack(color)) end
+    local color=readable(C.text,f.surfaceColor or C.hover)
+    paintTexture(f.caret,color,1)
     local empty=(f.editor:GetText() or "")==""
     local cx=empty and 1 or math.max(1,f.caretX or 1)
     local cy=empty and 0 or math.min(0,f.caretY or 0)
@@ -1516,13 +1527,24 @@ local function refreshQuickReplyFrame(f)
         end
         if f.followLauncher then positionQuickReply(f,f.layoutSlot or 0) end
     end
-    f.title:SetText("回复 · "..conv.title)
+    local style=chatStyle(conv)
+    local accent=style.color
+    f.channelAccent=accent
+    local frameBg=blend(C.outer,accent,0.20)
+    shade(f,frameBg)
+    f:SetBackdropBorderColor(accent[1],accent[2],accent[3],0.96)
+    local headerBg=blend(C.outer,accent,0.38)
+    paintTexture(f.headerBar,headerBg,math.max(0.88,options().opacity))
+    paintTexture(f.typeStripe,accent,1)
+    f.title:SetText(conv.title==style.label and ("["..style.label.."]") or ("["..style.label.."] "..conv.title))
+    f.title:SetTextColor(unpack(readable(accent,headerBg)))
     local latest
     for i=#conv.messages,1,-1 do
         if not conv.messages[i].outgoing then latest=conv.messages[i]; break end
     end
     latest=latest or conv.messages[#conv.messages]
     f.preview:SetText(latest and messagePreview(conv,latest,70) or "暂无消息 · 可直接输入")
+    f.preview:SetTextColor(unpack(readable(C.text,frameBg)))
     local state,note,allowed=quickStatusState(conv)
     if f.state~=state and state=="ready" and not f.feedbackGood then f.feedback=nil end
     f.state=state
@@ -1531,18 +1553,24 @@ local function refreshQuickReplyFrame(f)
     f.send:SetEnabled(allowed and valid~=nil)
     f.send:SetAlpha(f.send:IsEnabled() and 1 or 0.45)
     f.send.label:SetText(state=="pending" and "发送中" or "发送")
+    shade(f.send,accent)
+    f.send.label:SetTextColor(unpack(readable(C.dark,accent)))
     local failed=failedById[conv.id]
     local retry=failed~=nil or state=="offline" or state=="unavailable"
     f.retry:SetShown(retry); f.retry:SetEnabled(not pendingById[conv.id])
     f.retry.label:SetText(failed and failed.failureKind=="timeout" and "允许重试" or "重新检查")
     local focused=f.editor:HasFocus()
-    shade(f.surface,focused and C.hover or C.surface)
+    local surfaceBg=blend(C.surface,accent,focused and 0.26 or 0.12)
+    f.surfaceColor=surfaceBg
+    shade(f.surface,surfaceBg)
+    f.surface:SetBackdropBorderColor(accent[1],accent[2],accent[3],focused and 0.90 or 0.45)
+    f.editor:SetTextColor(unpack(readable(C.text,surfaceBg)))
     syncQuickCaret(f,false)
     local defaultHint=focused and "Enter 发送 · Ctrl+C 关闭" or "Enter 输入 · Ctrl+C 关闭"
-    f.status:SetWidth(retry and 190 or 282)
+    f.status:SetWidth(retry and 188 or 280)
     f.status:SetText((state=="unknown" and f.feedback) or note or f.feedback or defaultHint)
-    f.status:SetTextColor(unpack((state=="offline" or state=="unavailable" or failed) and {1,0.68,0.48,1}
-        or f.feedbackGood and not note and C.accentText or C.muted))
+    f.status:SetTextColor(unpack((state=="offline" or state=="unavailable" or failed) and readable({1,0.68,0.48,1},frameBg)
+        or f.feedbackGood and not note and readable(accent,frameBg) or readable(C.muted,frameBg)))
     if conv.unread~=0 then NS.MarkRead(conv.id) end
     f.refreshing=false
 end
@@ -1575,9 +1603,13 @@ local function createQuickReply(index)
         local point,_,relativePoint,x,y=f:GetPoint()
         NS.db.quickReplyWindow={point=point,relativePoint=relativePoint,x=x,y=y}
     end
-    f.title=text(f,12,C.muted); f.title:SetPoint("TOPLEFT",10,-10); f.title:SetWidth(240); f.title:SetMaxLines(1)
-    f.preview=text(f,12,C.text); f.preview:SetPoint("TOPLEFT",10,-32); f.preview:SetWidth(340); f.preview:SetMaxLines(1)
-    local drag=CreateFrame("Frame",nil,f); drag:SetPoint("TOPLEFT",4,-4); drag:SetSize(244,22)
+    f.headerBar=f:CreateTexture(nil,"ARTWORK")
+    f.headerBar:SetPoint("TOPLEFT",3,-3); f.headerBar:SetPoint("TOPRIGHT",-3,-3); f.headerBar:SetHeight(26)
+    f.typeStripe=f:CreateTexture(nil,"ARTWORK",nil,1)
+    f.typeStripe:SetPoint("TOPLEFT",3,-3); f.typeStripe:SetPoint("BOTTOMLEFT",3,3); f.typeStripe:SetWidth(5)
+    f.title=text(f,12,C.muted); f.title:SetPoint("TOPLEFT",12,-9); f.title:SetWidth(238); f.title:SetMaxLines(1)
+    f.preview=text(f,12,C.text); f.preview:SetPoint("TOPLEFT",12,-34); f.preview:SetWidth(338); f.preview:SetMaxLines(1)
+    local drag=CreateFrame("Frame",nil,f); drag:SetPoint("TOPLEFT",4,-4); drag:SetSize(244,24)
     drag:EnableMouse(true); drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart",function() f.followLauncher=false; f:StartMoving(); mfLayout("BeginDrag",f) end)
     drag:SetScript("OnDragStop",function() f:StopMovingOrSizing(); mfLayout("SnapToGrid",f); saveQuickPosition() end)
@@ -1594,10 +1626,10 @@ local function createQuickReply(index)
         if NS.db.conversations[id] and NS.db.conversations[id].kind=="club" then openedCommunityThisShow=NS.db.conversations[id] end
         panel:Show(); render(); panel.editor:SetFocus(); recordChatWindow(panel)
     end); f.expand:SetPoint("TOPRIGHT",-34,-5)
-    f.surface=box("Frame",f,C.surface,false); f.surface:SetPoint("TOPLEFT",8,-52); f.surface:SetPoint("BOTTOMRIGHT",-8,36)
+    f.surface=box("Frame",f,C.surface,false); f.surface:SetPoint("TOPLEFT",11,-52); f.surface:SetPoint("BOTTOMRIGHT",-8,36)
     f.focusLine=f.surface:CreateTexture(nil,"OVERLAY")
-    f.focusLine:SetPoint("BOTTOMLEFT",0,0); f.focusLine:SetPoint("BOTTOMRIGHT",0,0); f.focusLine:SetHeight(2)
-    if f.focusLine.SetColorTexture then f.focusLine:SetColorTexture(unpack(C.green)) else f.focusLine:SetTexture("Interface\\Buttons\\WHITE8X8") end
+    f.focusLine:SetPoint("BOTTOMLEFT",0,0); f.focusLine:SetPoint("BOTTOMRIGHT",0,0); f.focusLine:SetHeight(3)
+    paintTexture(f.focusLine,C.green,1)
     f.focusLine:Hide()
     f.editorScroll=CreateFrame("ScrollFrame",nil,f.surface); f.editorScroll:SetPoint("TOPLEFT",8,-6); f.editorScroll:SetPoint("BOTTOMRIGHT",-8,6)
     f.editorScroll:EnableMouseWheel(true); f.editorScroll:SetScript("OnMouseWheel",wheel)
@@ -1680,7 +1712,7 @@ local function createQuickReply(index)
         elseif NS.RequestContactLists then NS.RequestContactLists() end
         updateComposer()
     end); f.retry:SetPoint("BOTTOMRIGHT",-66,6)
-    f.status=text(f,10,C.muted); f.status:SetPoint("BOTTOMLEFT",10,8); f.status:SetWidth(282); f.status:SetHeight(24); f.status:SetMaxLines(2)
+    f.status=text(f,10,C.muted); f.status:SetPoint("BOTTOMLEFT",12,8); f.status:SetWidth(280); f.status:SetHeight(24); f.status:SetMaxLines(2)
     f:SetScript("OnUpdate",function(_,dt)
         if not f.editor:HasFocus() then
             if f.caret and f.caret:IsShown() then f.caret:Hide() end
@@ -1881,8 +1913,12 @@ local function showToastTooltip(widget)
     local message=widget.item and widget.item.message
     if not message then return end
     local details=senderDetails(message)
-    local actionHint=canQuickReplyId(widget.item.conversationId)
-        and "\nCtrl+X 回复 · 滚轮翻看 · 右键关闭"
+    local conv=NS.db and NS.db.conversations[widget.item.conversationId]
+    local actionHint=isPerson(conv) and "\nCtrl+X 私聊回复 · 滚轮翻看 · 右键关闭"
+        or conv and conv.kind=="group" and "\n左键或 Ctrl+P 小队回复 · 滚轮翻看 · 右键关闭"
+        or conv and conv.kind=="guild" and "\n左键或 Ctrl+Q 公会回复 · 滚轮翻看 · 右键关闭"
+        or conv and conv.kind=="raid" and "\n左键或 Ctrl+T 团队回复 · 滚轮翻看 · 右键关闭"
+        or canQuickReplyId(widget.item.conversationId) and "\n左键快捷回复 · 滚轮翻看 · 右键关闭"
         or "\n左键查看 · 滚轮翻看 · 右键关闭"
     GameTooltip:SetOwner(widget,"ANCHOR_TOP")
     GameTooltip:SetText(widget.toastHeading.."\n"..message.author..(details~="" and "\n"..details or "")
@@ -2061,52 +2097,59 @@ function NS.ToggleUI()
         NS.CloseQuickReply(); panel:Show(); render(); panel.editor:SetFocus(); recordChatWindow(panel)
     end
 end
-function NS.ReplyRecent()
-    if not panel then return false end
-    local id=NS.db.lastWhisperId
-    if not canQuickReplyId(id) then
-        local conv=current()
-        id=conv and canQuickReplyId(conv.id) and conv.id or nil
+local function canPrivateQuickReplyId(id)
+    if not canQuickReplyId(id) then return false end
+    local conv=NS.db and NS.db.conversations[id]
+    return isPerson(conv)
+end
+local function nextPrivateQuickReplyId(skipOpen)
+    local function available(id)
+        if not canPrivateQuickReplyId(id) then return false end
+        if skipOpen and quick.byId[id] and quick.byId[id]:IsShown() then return false end
+        return true
     end
-    if not id then
-        local best
-        for _,conv in pairs(NS.db.conversations) do
-            if canQuickReplyId(conv.id) and (conv.updated or 0)>0
-                and (not best or (conv.updated or 0)>(best.updated or 0)
-                    or ((conv.updated or 0)==(best.updated or 0) and conv.id<best.id)) then
+    local lastId=NS.db and NS.db.lastWhisperId
+    if available(lastId) and NS.CanNotifyConversation(NS.db.conversations[lastId]) then
+        return lastId
+    end
+    local best
+    for _,conv in pairs(NS.db and NS.db.conversations or {}) do
+        if available(conv.id) and ((conv.updated or 0)>0 or #conv.messages>0 or conv.id==lastId) then
+            local muted=conv.muted==true
+            local bestMuted=best and best.muted==true
+            if not best or (muted~=bestMuted and not muted)
+                or (muted==bestMuted and ((conv.updated or 0)>(best.updated or 0)
+                    or ((conv.updated or 0)==(best.updated or 0) and conv.id<best.id))) then
                 best=conv
             end
         end
-        id=best and best.id or nil
     end
+    return best and best.id or nil
+end
+function NS.ReplyRecent()
+    if not panel then return false end
+    local id=nextPrivateQuickReplyId(false)
     if not id then return false end
     return NS.OpenQuickReply(id)
 end
-local function canQuickReplyPopupId(id)
-    if not canQuickReplyId(id) then return false end
-    local conv=NS.db and NS.db.conversations[id]
-    return conv~=nil and NS.CanNotifyConversation(conv)
-end
 function NS.QuickReply()
-    if not panel then return end
-    if panel:IsShown() then NS.MinimizeUI(); return end
+    if not panel then return false end
     if notifications then notifications:Refresh() end
-    -- Always pick the truly most recent unhandled eligible popup (visible,
-    -- paged offscreen, or naturally expired). Never let an older active 60s
-    -- bubble beat a newer expired 20s bubble, and never reopen already-open
-    -- or muted conversations ahead of newer popups.
+    -- Ctrl+X opens private conversations (whisper / Battle.net whisper) only.
+    -- Repeated presses push each next unopened private person onto quick.stack;
+    -- Ctrl+C closes open windows one by one in LIFO stack order.
     local target=notifications and notifications:NewestConversation(function(id)
-        return canQuickReplyPopupId(id) and not (quick.byId[id] and quick.byId[id]:IsShown())
+        if not canPrivateQuickReplyId(id) then return false end
+        local conv=NS.db and NS.db.conversations[id]
+        return conv~=nil and NS.CanNotifyConversation(conv) and not (quick.byId[id] and quick.byId[id]:IsShown())
     end)
+    if not target then
+        target=nextPrivateQuickReplyId(true)
+    end
     if target then
-        NS.OpenQuickReply(target)
-        return
+        return NS.OpenQuickReply(target)
     end
-    if #quick.stack>0 then
-        NS.MinimizeUI()
-        return
-    end
-    NS.ReplyRecent()
+    return false
 end
 function NS.ResetPosition()
     if not panel then return end

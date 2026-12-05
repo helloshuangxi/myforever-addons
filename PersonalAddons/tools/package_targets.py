@@ -37,7 +37,7 @@ if dest.exists():
 else:
     with zipfile.ZipFile(dest, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in sorted(members.items()):
-            info = zipfile.ZipInfo(name, (2026, 12, 3, 0, 0, 0))
+            info = zipfile.ZipInfo(name, (2026, 12, 5, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             archive.writestr(info, data)

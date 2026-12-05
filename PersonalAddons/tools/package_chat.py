@@ -18,7 +18,7 @@ if dest.exists():
     raise SystemExit("Refusing to overwrite a versioned ZIP. Use a new version.")
 with zipfile.ZipFile(dest, "x", compression=zipfile.ZIP_DEFLATED) as archive:
     for name, content in payload.items():
-        info = zipfile.ZipInfo(f"MyForeverChat/{name}", (2026, 12, 3, 0, 0, 0))
+        info = zipfile.ZipInfo(f"MyForeverChat/{name}", (2026, 12, 5, 0, 0, 0))
         info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = 0o644 << 16
         archive.writestr(info, content)

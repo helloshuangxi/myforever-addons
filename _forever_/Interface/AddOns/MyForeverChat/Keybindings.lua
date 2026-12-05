@@ -1,8 +1,7 @@
 local _, NS = ...
 local bindingOwner
 local openChatInstalled = false
-local handledThisFrame = false
-local closeHandledThisFrame = false
+local handledThisFrame = {}
 local suppressQuickEnter = false
 local lastIntercepted
 
@@ -108,18 +107,27 @@ local function installOpenChatBridge()
     openChatInstalled = hooked
 end
 
-function NS.RunQuickReplyShortcut()
+local function debounce(token)
     -- Clearing edit focus can deliver the same physical key to the binding too.
-    if handledThisFrame then return end
-    handledThisFrame = true
-    afterZero(function() handledThisFrame = false end)
+    if handledThisFrame[token] then return false end
+    handledThisFrame[token] = true
+    afterZero(function() handledThisFrame[token] = nil end)
+    return true
+end
+
+function NS.RunQuickReplyShortcut()
+    if not debounce("QUICKREPLY") then return end
     NS.QuickReply()
 end
 
+function NS.RunQuickChannelShortcut(channelId)
+    if channelId ~= "group" and channelId ~= "guild" and channelId ~= "raid" then return end
+    if not debounce("CHANNEL:" .. channelId) then return end
+    if NS.OpenQuickReply then NS.OpenQuickReply(channelId) end
+end
+
 function NS.RunCloseWindowShortcut()
-    if closeHandledThisFrame then return end
-    closeHandledThisFrame = true
-    afterZero(function() closeHandledThisFrame = false end)
+    if not debounce("CLOSE") then return end
     if NS.CloseTopWindow then NS.CloseTopWindow() end
 end
 
@@ -132,6 +140,15 @@ function NS.HandleShortcutKey(editBox, key)
         -- their normal editing shortcuts. Drop focus before the edit box can cut.
         editBox:ClearFocus()
         NS.RunQuickReplyShortcut()
+    elseif key == "P" then
+        editBox:ClearFocus()
+        NS.RunQuickChannelShortcut("group")
+    elseif key == "Q" then
+        editBox:ClearFocus()
+        NS.RunQuickChannelShortcut("guild")
+    elseif key == "T" then
+        editBox:ClearFocus()
+        NS.RunQuickChannelShortcut("raid")
     elseif key == "C" and not editBox.allowNativeCopy then
         editBox:ClearFocus()
         NS.RunCloseWindowShortcut()
@@ -149,6 +166,9 @@ function NS.InstallQuickReplyShortcut()
         end
         -- Session-only overrides leave the player's saved key bindings intact.
         SetOverrideBinding(bindingOwner, false, "CTRL-X", "MYFOREVERCHAT_QUICKREPLY")
+        SetOverrideBinding(bindingOwner, false, "CTRL-P", "MYFOREVERCHAT_QUICKPARTY")
+        SetOverrideBinding(bindingOwner, false, "CTRL-Q", "MYFOREVERCHAT_QUICKGUILD")
+        SetOverrideBinding(bindingOwner, false, "CTRL-T", "MYFOREVERCHAT_QUICKRAID")
         SetOverrideBinding(bindingOwner, false, "CTRL-C", "MYFOREVERCHAT_CLOSE")
         bindingOwner:UnregisterEvent("PLAYER_REGEN_ENABLED")
     end

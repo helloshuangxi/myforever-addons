@@ -345,7 +345,8 @@ eq(tankRow.alertLayer.buffBadge.label, nil, "buff-fade icon has no skill-name te
 eq(tankRow.alertLayer.buffBadge.halo, nil, "buff-fade icon has NO yellow halo box")
 eq(tankRow.alertLayer.buffBadge.shadow, nil, "buff-fade icon has NO dark border shadow box")
 eq(tankRow.alertLayer.buffBadge.icon.texture, 135987, "buff-fade big icon uses the expiring buff spell texture")
-yes(tankRow.alertLayer.buffBadge:GetWidth() >= 38, "buff-fade icon uses prominent 40x40 base size")
+yes(tankRow.alertLayer.buffBadge:GetWidth() >= 64, "buff-fade icon uses enlarged 68x68 base size slightly overflowing 58px tile height")
+yes(tankRow.alertLayer.buffBadge:GetFrameLevel() >= tankRow.alertLayer:GetFrameLevel() + 15, "buff-fade icon uses elevated frame level so overflow draws cleanly above adjacent tiles")
 eq(tankRow.alertLayer.wash:IsShown(), true, "flashing cyan wash is active during final 3 seconds")
 
 -- Refreshing / re-applying the buff immediately stops the effect!

@@ -56,7 +56,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         if NS.RequestContactLists then NS.RequestContactLists() end
         NS.InstallNativeClicks(); NS.InstallItemLinkBridge()
         NS.InstallQuickReplyShortcut()
-        print("|cff70d6aa我的聊天|r 已加载：Ctrl+X 回复泡泡／最小化，Ctrl+C 关闭窗口，/wx 打开。")
+        print("|cff70d6aa我的聊天|r 已加载：Ctrl+X 私聊，Ctrl+P 小队，Ctrl+Q 公会，Ctrl+T 团队，Ctrl+C 关闭窗口，/wx 打开。")
         return
     end
     if not initialized then return end
@@ -100,8 +100,11 @@ end
 BINDING_HEADER_MYFOREVERCHAT = "我的微信式聊天"
 BINDING_NAME_MYFOREVERCHAT_TOGGLE = "打开／关闭聊天窗口"
 BINDING_NAME_MYFOREVERCHAT_REPLY = "回复最近私聊"
-BINDING_NAME_MYFOREVERCHAT_QUICKREPLY = "回复消息泡泡／最小化（Ctrl+X）"
-BINDING_NAME_MYFOREVERCHAT_CLOSE = "关闭当前聊天窗口（Ctrl+C）"
+BINDING_NAME_MYFOREVERCHAT_QUICKREPLY = "打开私聊快捷窗口（Ctrl+X，按栈叠加）"
+BINDING_NAME_MYFOREVERCHAT_QUICKPARTY = "小队快捷聊天（Ctrl+P）"
+BINDING_NAME_MYFOREVERCHAT_QUICKGUILD = "公会快捷聊天（Ctrl+Q）"
+BINDING_NAME_MYFOREVERCHAT_QUICKRAID = "团队快捷聊天（Ctrl+T）"
+BINDING_NAME_MYFOREVERCHAT_CLOSE = "逐个关闭聊天窗口（Ctrl+C）"
 BINDING_NAME_MYFOREVERCHAT_TARGET = "私聊当前选中玩家"
 BINDING_NAME_MYFOREVERCHAT_ACTIONS = "打开游戏动作面板"
 BINDING_NAME_MYFOREVERCHAT_DANCE = "动作 · 跳舞"
@@ -111,6 +114,9 @@ BINDING_NAME_MYFOREVERCHAT_CHEER = "动作 · 欢呼"
 MyForeverChat_Toggle = function() NS.ToggleUI() end
 MyForeverChat_Reply = function() NS.ReplyRecent() end
 MyForeverChat_QuickReply = function() NS.RunQuickReplyShortcut() end
+MyForeverChat_QuickParty = function() NS.RunQuickChannelShortcut("group") end
+MyForeverChat_QuickGuild = function() NS.RunQuickChannelShortcut("guild") end
+MyForeverChat_QuickRaid = function() NS.RunQuickChannelShortcut("raid") end
 MyForeverChat_CloseWindow = function() NS.RunCloseWindowShortcut() end
 MyForeverChat_Target = function() NS.OpenTargetWhisper() end
 MyForeverChat_Actions = function() NS.ShowActions() end

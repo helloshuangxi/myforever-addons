@@ -1,21 +1,21 @@
 {
-  "checked_at": "2026-12-03T14:29:40.250848+00:00",
+  "checked_at": "2026-12-05T10:23:43.150327+00:00",
   "status": "passed",
   "files": [
     {
       "path": "/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 11822,
-      "sha256": "80090fd803d2d8acf69658cab43702e1840ff3664d41c742dd63147b9a33a5b9",
+      "bytes": 11826,
+      "sha256": "bbb503065ae6faf67fcd9df8508628a6dd9437185204f59b4107b7f7052ec135",
       "cache_control": "no-cache"
     },
     {
       "path": "/chat/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 41595,
-      "sha256": "b701f1a9ced0983411d2d4be6c62a50eba95605eefc32485515986d82819f7cf",
+      "bytes": 43559,
+      "sha256": "bcfb7a502bd36e1b8a9a882f53966284e6055034b8e3a8e4c2bb22a95149d695",
       "cache_control": "no-cache"
     },
     {
@@ -54,16 +54,16 @@
       "path": "/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 1900,
-      "sha256": "a57923590b2c8583899fbcee192469798c10df722230e6956b54aba5243c4651",
+      "bytes": 1954,
+      "sha256": "ca507360b3c85298bb189d0cd7fda66e769f991a9b4894076f21868886583976",
       "cache_control": "no-cache"
     },
     {
       "path": "/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 35719,
-      "sha256": "fa7af4e2a254dd562ceac18b184dabddda99303ba1c5647807066acc00dbe085",
+      "bytes": 42065,
+      "sha256": "12aff836dda091b49b9a0a4c83215dbac1c5aad0f00a9fec701b20d48764b15f",
       "cache_control": "no-cache"
     },
     {
@@ -71,7 +71,7 @@
       "status": 200,
       "content_type": "text/xml; charset=utf-8",
       "bytes": 590,
-      "sha256": "f34d8240950b588f985c09047d51a082940dbb0c21aabf35611f917b28b7e9ab",
+      "sha256": "0bd40026b1fa6b0e8e77d682bcb4d5dc21e918e1a7e600565863811d502c9812",
       "cache_control": "no-cache"
     },
     {
@@ -176,6 +176,54 @@
       "content_type": "image/png",
       "bytes": 465897,
       "sha256": "19e8555c03cbafbfd0c81ebc6e59be05ff3343c70e7079897f934da03e4de4f2",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.12-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 146205,
+      "sha256": "c8ce3317ab7a68b047d4b414034edb8aafa19dbbb8cd075f11271fc0f59448fe",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.12-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "5cc7ccda3cfa7ef1ac07adf2901313f76e367a0730c7134bc62eeff59dc06075",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.11-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 145185,
+      "sha256": "8f437eb5f578e3e46d88080d37ccf4ebbd22f6c6dd432e59aa776bac750d8f1e",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.11-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "4cd5e76475d733b87a657bdfa830a1a6077de10b2eb0246f28748ef524cf4f13",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.10-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 144975,
+      "sha256": "41ac23c5aa72ebc93a75c16cfeefff9569c65fbd624fe4b266c90ee571f7045e",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.10-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "e976144eabd3b082cbeae11b00a1f124639d696837648cb223adc8732d950f09",
       "cache_control": ""
     },
     {
@@ -771,6 +819,22 @@
       "cache_control": ""
     },
     {
+      "path": "/downloads/MyForeverTargets-0.3.1-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 281013,
+      "sha256": "f80e54937daa57a52e7107524d773164ebbd4e1c43e208f1a19b3cdc02cba775",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverTargets-0.3.1-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 99,
+      "sha256": "7371451ce59894f1e6fff24a1b3a0d4ad5737558c68b85dc9c1daca75dcdcbf0",
+      "cache_control": ""
+    },
+    {
       "path": "/downloads/MyForeverTargets-0.3.0-Trial.zip",
       "status": 200,
       "content_type": "application/zip",
@@ -934,24 +998,24 @@
       "path": "/targets/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 22136,
-      "sha256": "09d3859b65ec29fa56bcf8cbaf0c8e8c7a07c27eb262c3da67425efcc4911fa2",
+      "bytes": 22494,
+      "sha256": "c12087bcbbc7c2b03e67beca3ca8fcb3f09aab7e418143bf3281d990a8f864c0",
       "cache_control": "no-cache"
     },
     {
       "path": "/targets/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 2671,
-      "sha256": "e2066b9f368096a3fe3726bf87df86c1596a86ac47d9347b399003480b423713",
+      "bytes": 1954,
+      "sha256": "a7db93bfa812054dffdd01e6bdbe8a7bfac3a1ab5ea92ea8114f7b72625f3291",
       "cache_control": "no-cache"
     },
     {
       "path": "/targets/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 17357,
-      "sha256": "14a9ac07dce99f0d73b52d6b14845118071d2abb02fcf084279e0a9e246a42aa",
+      "bytes": 19436,
+      "sha256": "d5c43377a427b8d4686b4d6fee0ad44029a5d9d4a0dca38a59a27db9717da8fd",
       "cache_control": "no-cache"
     },
     {

@@ -233,7 +233,7 @@ end
 
 -- Initialize via ADDON_LOADED -> PLAYER_ENTERING_WORLD
 NS.HandleEvent("ADDON_LOADED", "MyForeverTargets")
-eq(NS.VERSION, "0.3.0", "Phase 1 candidate version is 0.3.0")
+yes(type(NS.VERSION) == "string" and NS.VERSION:match("^0%.3%.%d+$") ~= nil, "version is 0.3.x")
 eq(NS.DB.raidLimit, 20, "default raidLimit remains 20 for backwards compatibility")
 eq(NS.DB.raidSort, "group", "default raidSort is group")
 eq(NS.DB.autoSwitchGroup, true, "default autoSwitchGroup is enabled")

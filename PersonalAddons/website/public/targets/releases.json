@@ -1,8 +1,39 @@
 {
   "schema_version": 1,
   "name": "MyForeverTargets",
-  "latest": "0.3.0",
+  "latest": "0.3.1",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverTargets",
+      "display_name": "我的无限 · 目标选择",
+      "homepage": "https://afabiaoge.xyz/targets/",
+      "installation": "完整退出游戏，将 MyForeverTargets 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
+      "automatic_install": false,
+      "version": "0.3.1",
+      "channel": "trial",
+      "published_at": "2026-12-05",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "强化友方增益 Buff 即将消失提示（Alerts.lua）：最后 3 秒纯净无边框大图标放大至常规 68×68 / 40 人紧凑 46×46（同步覆盖常规、秘密值与战斗原生槽位），抬升图标图层至相邻格子上层避免遮挡，并微调逐帧缩放呼吸曲线。"
+      ],
+      "validation": [
+        "32 个 Lua 5.1 文件语法检查与全部 33 组离线模拟回归（含报警动画、团队助手、社交右键菜单、界面、核心等）全部通过；模拟测试不等同游戏实测。",
+        "本次放大图标的溢出视觉观感与层级遮挡，以及 0.3.0 团队助手、报警动画与右键社交菜单均需在真实游戏中验收；受 1.60.1 秘密值约束，战斗中被标为秘密值的报警项会静默跳过不报错。",
+        "0.2.8 尸体原目标死亡保护修正与 Windows 客户端仍待更多实机反馈；战斗中任意同名怪自动 GUID 设焦点尚未解决，副本受限敌方格仍为只读显示。"
+      ],
+      "package_note": "插件源码、内嵌共享样式、MIT 许可、第三方库许可与公开说明/验证范围；无 WTF、SavedVariables、个人配置或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverTargets-0.3.1-Trial.zip",
+        "filename": "MyForeverTargets-0.3.1-Trial.zip",
+        "size_bytes": 281013,
+        "sha256": "f80e54937daa57a52e7107524d773164ebbd4e1c43e208f1a19b3cdc02cba775"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverTargets",

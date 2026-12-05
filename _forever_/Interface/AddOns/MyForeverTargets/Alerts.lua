@@ -219,8 +219,9 @@ local function createSecretBuffSlot(layer)
     edges.right:SetPoint("TOPRIGHT", -2, -4); edges.right:SetPoint("BOTTOMRIGHT", -2, 4); edges.right:SetWidth(2)
 
     local iconWrap = CreateFrame("Frame", nil, pulse)
-    iconWrap:SetSize(38, 38)
+    iconWrap:SetSize(68, 68)
     iconWrap:SetPoint("CENTER", 0, 0)
+    iconWrap:SetFrameLevel(layer:GetFrameLevel() + 20)
     iconWrap:EnableMouse(false)
 
     local icon = iconWrap:CreateTexture(nil, "OVERLAY")
@@ -355,7 +356,7 @@ local function createNativeCombatContainers(layer)
                 edges.right:SetPoint("TOPRIGHT", -2, -4); edges.right:SetPoint("BOTTOMRIGHT", -2, 4); edges.right:SetWidth(2)
 
                 local icon = button:CreateTexture(nil, "OVERLAY")
-                icon:SetSize(38, 38)
+                icon:SetSize(68, 68)
                 icon:SetPoint("CENTER", 0, 0)
                 icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 icon:Hide()
@@ -714,12 +715,13 @@ function Alerts.Attach(row)
     )
     dispelBadge:SetPoint("BOTTOMRIGHT", -3, 8)
 
-    -- 6. Helpful buff expiry prominent big icon (clean & borderless, no text, no yellow box;
-    --    anchored dead-center so per-frame SetScale glides smoothly with zero offset jitter)
+    -- 6. Helpful buff expiry oversized big icon (clean & borderless, no text, no yellow box;
+    --    slightly overflows the 76x58 tile height, raised frame level so edges draw cleanly
+    --    above neighboring tiles, anchored dead-center so per-frame SetScale has zero jitter)
     local buffBadge = CreateFrame("Frame", nil, layer)
-    buffBadge:SetSize(40, 40)
+    buffBadge:SetSize(68, 68)
     buffBadge:SetPoint("CENTER", 0, 0)
-    buffBadge:SetFrameLevel(layer:GetFrameLevel() + 3)
+    buffBadge:SetFrameLevel(layer:GetFrameLevel() + 20)
     buffBadge:EnableMouse(false)
     buffBadge.icon = buffBadge:CreateTexture(nil, "OVERLAY")
     buffBadge.icon:SetAllPoints(buffBadge)
@@ -1388,10 +1390,11 @@ local function applyVisualFrame(row, state, phase, now)
         layer.dispelBadge:Hide()
     end
 
-    -- 6. Helpful buff final-3s clean borderless icon (continuous per-frame SetScale + cosine ease-out)
+    -- 6. Helpful buff final-3s oversized clean borderless icon (slightly overflows tile height;
+    --    continuous per-frame SetScale + cosine ease-out)
     if buff then
         local compact = row.compactRaid == true
-        local baseSize = compact and 30 or 40
+        local baseSize = compact and 46 or 68
         local tex = buff.icon or DEFAULT_BUFF_ICON
         if layer.buffBadge.currentIcon ~= tex then
             layer.buffBadge.currentIcon = tex
@@ -1401,7 +1404,7 @@ local function applyVisualFrame(row, state, phase, now)
             layer.buffBadge.baseSize = baseSize
             layer.buffBadge:SetSize(baseSize, baseSize)
         end
-        local scale = (1.0 - 0.28 * (buffProgress ^ 1.35)) * (0.96 + 0.06 * buffBreath)
+        local scale = (1.0 - 0.24 * (buffProgress ^ 1.35)) * (0.98 + 0.06 * buffBreath)
         layer.buffBadge:SetScale(scale)
         layer.buffBadge:SetAlpha(math.max(0, math.min(1, buffFadeVal * (0.65 + 0.35 * buffBreath))))
         layer.buffBadge:Show()
@@ -1415,7 +1418,7 @@ local function applyVisualFrame(row, state, phase, now)
     if secretBuffs and #secretBuffs > 0 and curve then
         local slots = ensureSecretBuffSlots(layer)
         local compact = row.compactRaid == true
-        local iconSize = compact and 28 or 38
+        local iconSize = compact and 46 or 68
         local pulseAlpha = 0.68 + 0.32 * buffBreath
         for i = 1, #slots do
             local slot = slots[i]

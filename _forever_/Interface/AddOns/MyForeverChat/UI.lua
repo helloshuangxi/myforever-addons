@@ -1,4 +1,19 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "chat", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
+NS.ApplyLayer = applyLayer -- big builders read it via NS to stay under Lua 5.1's 60-upvalue limit
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -613,7 +628,7 @@ local function showCopy(value,nativeContent)
     if not copyWindow then
         local Style=rawget(_G,"MyForeverStyle")
         copyWindow=CreateFrame("Frame","MyForeverChatCopy",panel,Style and "BackdropTemplate" or "BasicFrameTemplateWithInset")
-        copyWindow:SetSize(500,220); copyWindow:SetPoint("CENTER"); copyWindow:SetFrameStrata("FULLSCREEN_DIALOG")
+        copyWindow:SetSize(500,220); copyWindow:SetPoint("CENTER"); applyLayer(copyWindow,{above=panel,raise=30})
         copyWindow:EnableMouse(true)
         if Style then
             -- Suite popup (星辉) instead of the grey Blizzard frame.
@@ -728,7 +743,7 @@ local function showEmotes()
         local menu=CreateFrame("Frame","MyForeverChatEmotes",panel,"BackdropTemplate")
         menu:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
         menu:SetSize(384,220); menu:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",240,142)
-        menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true)
+        applyLayer(menu,{above=panel,raise=30}); menu:EnableMouse(true)
         registerSurface(menu,C.side,true)
         local heading=text(menu,12,C.text); heading:SetPoint("TOPLEFT",12,-11); heading:SetText("选择表情")
         button(menu,"×",24,22,function() menu:Hide() end):SetPoint("TOPRIGHT",-5,-5)
@@ -824,7 +839,7 @@ function NS.ShowActions()
     if not actionWindow then
         local menu=box("Frame",panel,C.side,true)
         menu:SetSize(398,245); menu:SetPoint("BOTTOMLEFT",panel,"BOTTOMLEFT",240,142)
-        menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true)
+        applyLayer(menu,{above=panel,raise=30}); menu:EnableMouse(true)
         registerSurface(menu,C.side,true)
         local heading=text(menu,12,C.text); heading:SetPoint("TOPLEFT",12,-12); heading:SetText("游戏动作")
         button(menu,"×",24,22,function() menu:Hide() end):SetPoint("TOPRIGHT",-4,-4)
@@ -1280,7 +1295,7 @@ local function showChannelSettings()
         local menu=CreateFrame("Frame","MyForeverChatChannelSettings",panel,"BackdropTemplate")
         menu:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
         menu:SetSize(460,390); menu:SetPoint("CENTER",panel,"CENTER",0,0)
-        menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:EnableMouse(true); menu:SetClampedToScreen(true)
+        applyLayer(menu,{above=panel,raise=30}); menu:EnableMouse(true); menu:SetClampedToScreen(true)
         registerSurface(menu,C.side,true)
         local heading=text(menu,16,C.text); heading:SetPoint("TOPLEFT",16,-16); heading:SetText("公共频道提醒")
         button(menu,"×",26,24,function() menu:Hide() end):SetPoint("TOPRIGHT",-8,-8)
@@ -1596,7 +1611,7 @@ local function createQuickReply(index)
     quick.pool[index]=f
     if index==1 then quickReply=f end
     f.caretX,f.caretY,f.caretH,f.caretElapsed,f.caretVisible=1,0,nil,0,true
-    f:SetSize(360,136); f:SetFrameStrata("DIALOG"); f:SetClampedToScreen(true); f:EnableMouse(true); f:SetMovable(true)
+    f:SetSize(360,136); applyLayer(f,{level=60}); f:SetClampedToScreen(true); f:EnableMouse(true); f:SetMovable(true)
     f.followLauncher=true; positionQuickReply(f,0)
     local function saveQuickPosition()
         if f.followLauncher then return end
@@ -1928,7 +1943,7 @@ local function showToastTooltip(widget)
 end
 local function makeToast()
     local f=button(UIParent,"",260,toastHeight(),nil)
-    f:SetFrameStrata("HIGH"); f:SetClampedToScreen(true)
+    applyLayer(f,{level=60}); f:SetClampedToScreen(true)
     f:RegisterForClicks("LeftButtonUp","RightButtonUp")
     f:EnableMouseWheel(true); f:SetScript("OnMouseWheel",scrollNotifications)
     f.avatar=box("Frame",f,C.surface,true); f.avatar:SetSize(18,18); f.avatar:SetPoint("TOPLEFT",8,-5); f.avatar:SetAlpha(0.75)
@@ -2175,7 +2190,7 @@ function NS.BuildUI()
     end
     panel:SetSize(math.max(680,math.min(1080,finite(saved.width,840))),math.max(460,math.min(900,finite(saved.height,560))))
     panel:SetPoint(validPoints[saved.point] and saved.point or "CENTER",UIParent,validPoints[saved.relativePoint] and saved.relativePoint or "CENTER",finite(saved.x,0),finite(saved.y,0))
-    panel:SetFrameStrata("DIALOG"); panel:SetClampedToScreen(true); panel:EnableMouse(true)
+    NS.ApplyLayer(panel,{toplevel=true}); panel:SetClampedToScreen(true); panel:EnableMouse(true)
     panel:SetMovable(true); panel:SetResizable(true); panel:SetResizeBounds(680,460,1080,900)
     local side=box("Frame",panel,C.side,false)
     side:SetPoint("TOPLEFT"); side:SetPoint("BOTTOMLEFT"); side:SetWidth(220)
@@ -2421,7 +2436,7 @@ function NS.BuildUI()
     local launch=type(NS.db.launcher)=="table" and NS.db.launcher or {}
     launcher:SetPoint(validPoints[launch.point] and launch.point or "TOPRIGHT",UIParent,
         validPoints[launch.relativePoint] and launch.relativePoint or "TOPRIGHT",finite(launch.x,-30),finite(launch.y,-235))
-    launcher:SetFrameStrata("MEDIUM")
+    NS.ApplyLayer(launcher)
     launcher.badge=text(launcher,12,{1,0.48,0.40,1}); launcher.badge:SetPoint("TOPRIGHT",3,4)
     launcher:SetMovable(true); launcher:SetClampedToScreen(true); launcher:RegisterForDrag("LeftButton")
     launcher:SetScript("OnDragStart",function() launcher:StartMoving(); mfLayout("BeginDrag",launcher) end)
@@ -2441,11 +2456,11 @@ function NS.BuildUI()
     buildQuickReply()
     toastFrames[1]=makeToast()
     clearToasts=button(UIParent,"清除泡泡",116,22,NS.ClearNotifications,C.surface)
-    clearToasts:SetFrameStrata("HIGH"); clearToasts:SetClampedToScreen(true); clearToasts:Hide()
+    clearToasts:SetClampedToScreen(true); clearToasts:Hide()
     toastPrevious=button(UIParent,"上一组",64,22,function() notifications:Scroll(-1) end,C.surface)
     toastNext=button(UIParent,"下一组",64,22,function() notifications:Scroll(1) end,C.surface)
     for _,control in ipairs({clearToasts,toastPrevious,toastNext}) do
-        control:SetFrameStrata("HIGH"); control:SetClampedToScreen(true); control:Hide()
+        NS.ApplyLayer(control,{level=60}); control:SetClampedToScreen(true); control:Hide()
         control.label.appearanceBaseSize=10; updateFont(control.label)
         control:EnableMouseWheel(true); control:SetScript("OnMouseWheel",scrollNotifications)
     end

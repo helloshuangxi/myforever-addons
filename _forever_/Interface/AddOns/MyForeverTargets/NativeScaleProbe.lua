@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Explicit geometry/mouseover experiment. This does not cast, select a target,
 -- set focus, change bindings, or implement combat GUID confirmation.
 local P={MAX_SECONDS=15,SCALED_SECONDS=10,FACTOR=8}
@@ -379,7 +393,7 @@ local function ensureCard(g)
     if not card then
         card=NS.Read(CreateFrame,"Frame",nil,UIParent,"BackdropTemplate")
         if not card then return false end
-        card:EnableMouse(false);card:SetFrameStrata("HIGH")
+        card:EnableMouse(false);applyLayer(card,{level=60})
         card:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
         card:SetBackdropColor(.15,.22,.3,.96);card:SetBackdropBorderColor(.85,.72,.35,1)
         card.label=card:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")

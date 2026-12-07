@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check all seven owned addons; never launch WoW or read player saves."""
+"""Check all owned MyForever* addons; never launch WoW or read player saves."""
 from pathlib import Path
 import os
 import subprocess
@@ -14,7 +14,7 @@ def main():
     os.chdir(ROOT)
     addon_root = ROOT / "_forever_/Interface/AddOns"
     addons = sorted(addon_root.glob("MyForever*"))
-    assert len(addons) == 7, "Expected seven owned addon directories"
+    assert len(addons) >= 8, f"Expected at least eight owned addon directories, found {len(addons)}"
     compiler = LuaRuntime().eval(
         "function(s,n) local f,e=loadstring(s,n); assert(f,e) end"
     )
@@ -27,13 +27,13 @@ def main():
             entry = line.strip()
             if entry and not entry.startswith("#"):
                 assert (addon / entry.replace("\\", "/")).is_file(), (toc, entry)
-    print(f"Lua 5.1 syntax: {len(sources)} files; seven TOC manifests checked", flush=True)
+    print(f"Lua 5.1 syntax: {len(sources)} files; {len(addons)} TOC manifests checked", flush=True)
     failed = []
     # Every addon embeds the same suite style; a drifted copy would split the look again.
     if subprocess.run([sys.executable, "tools/sync_style.py", "--check"], cwd=ROOT).returncode:
         failed.append("tools/sync_style.py --check")
     else:
-        print("Shared style: seven embedded copies match the source", flush=True)
+        print(f"Shared style: {len(addons)} embedded copies match the source", flush=True)
     tests = sorted((ROOT / "PersonalAddons/tests").glob("*_test.lua"))
     for path in tests:
         if path.name == "details_truncation_test.lua":

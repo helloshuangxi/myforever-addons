@@ -350,6 +350,55 @@ NS.RefreshTiles()
 eq(p1Tile:GetAlpha(), 1, "disabling rangeFade keeps out-of-range tiles at full alpha")
 NS.HandleCommand("rangefade on")
 
+-- 3b. PvP fix: a known 40-yard friendly spell decides castability first.
+local spellRange, spellCalls = {}, {}
+IsPlayerSpell = function(id) return id == 2061 end -- priest knows 快速治疗 only
+C_Spell = C_Spell or {}
+C_Spell.IsSpellInRange = function(id, u) spellCalls[#spellCalls + 1] = id; return spellRange[u] end
+NS.ResetFriendlyRangeSpell()
+eq(NS.FriendlyRangeSpell(), 2061, "priest range spell resolves to the first known 40-yard heal")
+inRangeMap.party1 = { true, true } -- UnitInRange wrongly reports in range (PvP symptom)
+spellRange.party1 = false
+NS.RefreshTiles()
+eq(p1Tile:GetAlpha(), 0.48, "spell range check dims a far teammate even when UnitInRange says in range")
+eq(p1Tile.outOfRange, true, "spell out-of-range marks tile out of range")
+eq(spellCalls[#spellCalls], 2061, "range check uses the known spell ID")
+spellRange.party1 = true
+NS.RefreshTiles()
+eq(p1Tile:GetAlpha(), 1, "spell in range keeps full alpha")
+spellRange.party1 = secret
+p1Tile.alphaSinkCalls = 0
+NS.RefreshTiles()
+eq(p1Tile.alphaSinkCalls, 1, "secret spell-range answer goes to the native alpha sink")
+spellRange.party1 = nil
+inRangeMap.party1 = { false, true }
+NS.RefreshTiles()
+eq(p1Tile:GetAlpha(), 0.48, "no spell answer falls back to UnitInRange")
+-- Client no longer loads the teammate (far away): dim without asking anything else.
+inRangeMap.party1 = { true, true }
+units.party1.visible = false
+NS.RefreshTiles()
+eq(p1Tile:GetAlpha(), 0.48, "unloaded far teammate dims even if other checks would say in range")
+units.party1.visible = nil
+-- PvP instance hides even UnitInRange's checked flag: group slots still sink.
+inRangeMap.party1 = { secret, secret }
+p1Tile.alphaSinkCalls = 0
+NS.RefreshTiles()
+eq(p1Tile.alphaSinkCalls, 1, "secret checked flag on a group slot still uses the native sink")
+-- Classes without a friendly 40-yard spell keep the old behaviour.
+IsPlayerSpell = function() return false end
+NS.ResetFriendlyRangeSpell()
+eq(NS.FriendlyRangeSpell(), nil, "no known heal leaves spell check unavailable")
+inRangeMap.party1 = { false, true }
+spellRange.party1 = true
+NS.RefreshTiles()
+eq(p1Tile:GetAlpha(), 0.48, "without a known spell, UnitInRange still decides")
+IsPlayerSpell = nil
+C_Spell.IsSpellInRange = nil
+NS.ResetFriendlyRangeSpell()
+inRangeMap.party1 = { true, true }
+NS.RefreshTiles()
+
 -- 4. Incoming Resurrection on dead teammate
 units.party1.dead = true
 units.party1.incomingRes = true

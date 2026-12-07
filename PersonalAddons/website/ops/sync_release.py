@@ -35,7 +35,7 @@ def version_key(value):
 
 
 def read_package(path, addon='MyForeverChat'):
-    if addon not in ('MyForeverChat', 'MyForeverProfessions', 'MyForeverNavigator', 'MyForeverTargets'):
+    if addon not in ('MyForeverChat', 'MyForeverProfessions', 'MyForeverNavigator', 'MyForeverTargets', 'MyForeverOneKey', 'MyForeverSealWheel'):
         raise ValueError('Unsupported add-on identity')
     raw = path.read_bytes()
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -150,8 +150,8 @@ def nonempty_strings(value, field):
 
 def portal_releases(public, replacement):
     releases = {}
-    for addon, relative in (('MyForeverChat', 'latest.json'), ('MyForeverProfessions', 'professions/latest.json'), ('MyForeverNavigator', 'navigator/latest.json'), ('MyForeverTargets', 'targets/latest.json')):
-        if addon in ('MyForeverNavigator', 'MyForeverTargets') and replacement['name'] != addon and not (public / relative).exists():
+    for addon, relative in (('MyForeverChat', 'latest.json'), ('MyForeverProfessions', 'professions/latest.json'), ('MyForeverNavigator', 'navigator/latest.json'), ('MyForeverTargets', 'targets/latest.json'), ('MyForeverOneKey', 'onekey/latest.json'), ('MyForeverSealWheel', 'sealwheel/latest.json')):
+        if addon in ('MyForeverNavigator', 'MyForeverTargets', 'MyForeverOneKey', 'MyForeverSealWheel') and replacement['name'] != addon and not (public / relative).exists():
             continue
         release = replacement if replacement['name'] == addon else json.loads((public / relative).read_text())
         if release.get('name') != addon:
@@ -169,6 +169,8 @@ def render_portal(document, releases):
         'MyForeverProfessions': ('商业技能助手', '查看专业进度、训练推荐与材料缺口，用不同专业图标寻找附近训练师。', '/professions/'),
         'MyForeverNavigator': ('世界向导', '在游戏问任务或目的地，由我的无限客户端解析。按站导航到任务物品、交付 NPC 或交通入口，也可直接搜索 Questie 目录。', '/navigator/'),
         'MyForeverTargets': ('目标选择', '把友方、敌方和敌人的目标放进紧凑血条，查看相关效果，点击选择目标或设置焦点。', '/targets/'),
+        'MyForeverOneKey': ('一键输出', '设一个按键，按天赋自动准备优先级宏，由游戏判断哪个技能放得出；每套天赋多条链随时切换。', '/onekey/'),
+        'MyForeverSealWheel': ('滚轮圣印', '圣骑士专用：按住快捷键滚动鼠标滚轮切换并施放圣印，战斗中也能安全切换。', '/sealwheel/'),
     }
     esc = html.escape
     cards = []

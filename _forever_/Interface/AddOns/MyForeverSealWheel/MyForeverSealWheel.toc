@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: 我的无限 · |cff7c93ff滚轮圣印|r
+## Notes: 设置一个快捷键配合鼠标滚轮切换并施放圣骑士圣印，支持战斗中安全切换。/sw 或 /sealwheel 打开设置。
+## Author: Hyder
+## Version: 0.1.1
+## SavedVariablesPerCharacter: MyForeverSealWheelDB
+
+MyForeverStyle.lua
+Core.lua
+Secure.lua
+HUD.lua
+Config.lua
+Main.lua

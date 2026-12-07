@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 local indicator, hoverUnit, hoverSide, hoverGUID
 
 local function makeIndicator()
@@ -6,7 +20,7 @@ local function makeIndicator()
     indicator=CreateFrame("Frame",nil,UIParent)
     indicator:SetSize(60,68)
     indicator:SetScale(0.75)
-    indicator:SetFrameStrata("HIGH")
+    applyLayer(indicator,{level=60})
     indicator:EnableMouse(false)
     -- Draw the chevron from the built-in solid white texture. This does not
     -- depend on optional minimap/particle texture files in a specific client.
@@ -173,12 +187,50 @@ local function findWorldPlate(unit,expected,tokens,requireExists)
             if plateMatches(plate,token,expected,requireExists) then return plate,token end
         end
     end
+    return NS.ScanPlatesForGUID(expected,requireExists)
+end
+
+-- Some clients label a group member's plate with the group token (party1,
+-- raid5) or only on its UnitFrame, which the nameplateN path above rejects.
+-- Accept such a plate only when that declared unit carries the same GUID.
+local function anyDeclaredUnit(plate)
+    for _,field in ipairs({"namePlateUnitToken","unitToken"}) do
+        local ok,value=pcall(function() return plate[field] end)
+        if ok and NS.Public(value) and NS.ValidToken(value) then return value,field end
+    end
+    local gok,getter=pcall(function() return plate.GetUnit end)
+    if gok and NS.Public(getter) and type(getter)=="function" then
+        local ok,value=pcall(getter,plate)
+        if ok and NS.Public(value) and NS.ValidToken(value) then return value,"GetUnit" end
+    end
+    local fok,unitFrame=pcall(function() return plate.UnitFrame end)
+    if fok and NS.Public(unitFrame) and (type(unitFrame)=="table" or type(unitFrame)=="userdata") then
+        for _,field in ipairs({"unit","displayedUnit"}) do
+            local ok,value=pcall(function() return unitFrame[field] end)
+            if ok and NS.Public(value) and NS.ValidToken(value) then return value,"UnitFrame."..field end
+        end
+    end
+end
+NS.PlateDeclaredUnit=anyDeclaredUnit
+
+function NS.ScanPlatesForGUID(expected,requireExists)
+    if type(expected)~="string" then return nil end
+    local plates=NS.Read(C_NamePlate and C_NamePlate.GetNamePlates)
+    if not NS.Public(plates) or type(plates)~="table" then return nil end
+    for _,plate in ipairs(plates) do
+        if livePlate(plate) then
+            local unit=anyDeclaredUnit(plate)
+            if unit and (not requireExists or NS.Read(UnitExists,unit)==true) and publicGUID(unit)==expected then
+                return plate,unit
+            end
+        end
+    end
 end
 
 function NS.UpdateHover()
     if not hoverUnit or not indicator then return end
     local data=NS.ReadUnit(hoverUnit,hoverSide)
-    if not data or data.guid ~= hoverGUID then indicator:Hide();return end
+    if not data or data.guid ~= hoverGUID then NS.HoverLastReason="identity_changed";indicator:Hide();return end
     -- Group/target aliases do not resolve directly via GetNamePlateForUnit in
     -- Forever (UnitTokenNamePlate only), and native plates omit namePlateUnitToken.
     local cachedTokens
@@ -187,6 +239,7 @@ function NS.UpdateHover()
         return cachedTokens
     end,false)
     if not plate or not livePlate(plate) or publicGUID(hoverUnit)~=hoverGUID then
+        NS.HoverLastReason=plate and "plate_not_live" or "no_plate"
         indicator:Hide();return
     end
     -- No world-position guessing and no modification of native nameplates/CVars.
@@ -196,10 +249,71 @@ function NS.UpdateHover()
         indicator:SetPoint("BOTTOM",plate,"TOP",0,8)
         indicator:Show()
     end)
-    if not ok then indicator:Hide() end
+    if not ok then NS.HoverLastReason="anchor_error";indicator:Hide() else NS.HoverLastReason="shown" end
 end
 
 function NS.HideHover() NS.SetHoverUnit(nil) end
+
+-- Read-only report for "/mytargets arrowcheck": why the hovered tile's
+-- chevron is or is not shown. Only public values are reported.
+local function show(value)
+    if not NS.Public(value) then return "[secret]" end
+    if value==nil then return "nil" end
+    return tostring(value)
+end
+
+function NS.HoverCheck()
+    local lines={}
+    local function add(text) lines[#lines+1]=text end
+    local tile=NS.HoveredTile
+    local unit=hoverUnit or (tile and tile.unit)
+    add("悬停格："..(tile and (show(tile.side).." "..show(tile.unit)) or "无")
+        .."；箭头单位："..show(hoverUnit).."；箭头显示："..show(indicator and NS.Read(indicator.IsShown,indicator))
+        .."；上次结果："..show(NS.HoverLastReason))
+    local foci=NS.Read(GetMouseFoci)
+    if NS.Public(foci) and type(foci)=="table" then
+        local names={}
+        for i,frame in ipairs(foci) do
+            if i>3 then break end
+            local name=NS.Public(frame) and NS.Read(member(frame,"GetName"),frame) or nil
+            names[#names+1]=NS.Public(name) and name or "[匿名]"
+        end
+        add("鼠标下框体："..(#names>0 and table.concat(names,",") or "无"))
+    end
+    if not unit then return lines end
+    local guid=publicGUID(unit)
+    add("单位 "..unit.."：存在="..show(NS.Read(UnitExists,unit)).."，GUID可读="..show(guid~=nil)
+        .."，友方玩家姓名板="..show(NS.Read(C_CVar and C_CVar.GetCVar or GetCVar,"nameplateShowFriendlyPlayers"))
+        .."/"..show(NS.Read(C_CVar and C_CVar.GetCVar or GetCVar,"nameplateShowFriends")))
+    local direct=NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,unit)
+    add("直接查姓名板："..(direct and "有" or "无"))
+    local tokens=collectNameplateTokens(false)
+    local matched={}
+    for _,token in ipairs(tokens) do
+        if guid and publicGUID(token)==guid then matched[#matched+1]=token end
+    end
+    add("姓名板令牌 "..#tokens.." 个；GUID相同："..(#matched>0 and table.concat(matched,",") or "无"))
+    for _,token in ipairs(matched) do
+        local plate=NS.Read(C_NamePlate and C_NamePlate.GetNamePlateForUnit,token)
+        local declared,source=plate and anyDeclaredUnit(plate)
+        add("  "..token.."：框体="..(plate and "有" or "无")
+            ..(plate and ("，禁用="..show(NS.Read(member(plate,"IsForbidden"),plate))
+                .."，可见="..show(NS.Read(member(plate,"IsVisible"),plate))
+                .."，声明单位="..show(declared).."("..show(source)..")") or ""))
+    end
+    local plates=NS.Read(C_NamePlate and C_NamePlate.GetNamePlates)
+    if NS.Public(plates) and type(plates)=="table" then
+        local same=0
+        for _,plate in ipairs(plates) do
+            local declared=anyDeclaredUnit(plate)
+            if guid and declared and publicGUID(declared)==guid then same=same+1 end
+        end
+        add("屏幕姓名板 "..#plates.." 个；其中声明单位就是此人："..same)
+    end
+    local plate,via=findWorldPlate(unit,guid,function() return tokens end,false)
+    add("查找结果："..(plate and ("找到，经 "..show(via)) or "未找到"))
+    return lines
+end
 
 -- The focus indicator is independent of the hover chevrons. Current targets
 -- have no world marker. Native nameplates remain read-only anchor sources.
@@ -222,7 +336,7 @@ end
 local function makeFocusIndicator()
     if worldIndicators.focus then return worldIndicators.focus end
     local frame=CreateFrame("Frame","MyForeverTargetsFocusIndicator",UIParent)
-    frame:SetSize(56,56);frame:SetScale(.75);frame:SetFrameStrata("HIGH");frame:EnableMouse(false)
+    frame:SetSize(56,56);frame:SetScale(.75);applyLayer(frame,{level=60});frame:EnableMouse(false)
     frame.kind="focus"
     frame.body=CreateFrame("Frame",nil,frame)
     frame.body:SetSize(44,44);frame.body:SetPoint("CENTER",0,5);frame.body:EnableMouse(false)

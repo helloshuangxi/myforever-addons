@@ -1,4 +1,19 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "navigator", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
+NS.ApplyLayer = applyLayer -- big builders read it via NS to stay under Lua 5.1's 60-upvalue limit
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -196,7 +211,7 @@ end
 local function createHUD()
     hud = CreateFrame("Frame", "MyForeverNavigatorHUD", UIParent, "BackdropTemplate")
     hud:SetSize(300, 84)
-    hud:SetFrameStrata("MEDIUM")
+    applyLayer(hud)
     -- 0.56 / 0.12 are the opacities the user asked for on this HUD; only the hue follows the suite.
     backdrop(hud, token("outer", 0.56), token("line", 0.12))
     restorePosition(hud, "hud", 0, 180)
@@ -696,7 +711,7 @@ end
 function NS.CreateUI()
     if panel then return end
     panel=CreateFrame("Frame","MyForeverNavigatorPanel",UIParent)
-    panel:SetSize(WIDTH,HEIGHT);panel:SetFrameStrata("HIGH");panel:EnableMouse(true);Style.Panel(panel,"window")
+    panel:SetSize(WIDTH,HEIGHT);NS.ApplyLayer(panel,{toplevel=true});panel:EnableMouse(true);Style.Panel(panel,"window")
     local scale=math.min(1,(UIParent:GetWidth()-30)/WIDTH,(UIParent:GetHeight()-30)/HEIGHT)
     panel:SetScale(math.max(.55,scale));restorePosition(panel,"panel",0,0)
     local header=CreateFrame("Frame",nil,panel);header:SetPoint("TOPLEFT");header:SetPoint("TOPRIGHT",-104,0);header:SetHeight(40);drag(panel,header,"panel")
@@ -710,6 +725,8 @@ function NS.CreateUI()
         if NS.ToggleZoneMap then NS.ToggleZoneMap() end
     end,"pill")
     panel.zoneMapToggle:SetPoint("TOPRIGHT",-36,-8)
+    local MFS = rawget(_G, "MyForeverStyle")
+    if type(MFS) == "table" and MFS.AddLayerButton then panel.layerButton = MFS.AddLayerButton(panel, "navigator", panel.zoneMapToggle) end
     for i,item in ipairs({{"npc","找 NPC"},{"places","我的地点"},{"navigation","当前导航"},{"route","路线"},{"dungeons","副本"},{"items","物品"}})do
         local id=item[1]
         local b=button(panel,item[2],64,26,function()setWorkspace(id)end,"pill");b:SetPoint("TOPLEFT",16+(i-1)*69,-44)

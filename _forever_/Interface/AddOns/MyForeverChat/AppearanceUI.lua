@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "chat", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 local frame, context, syncing, ownedPickerToken
 local presets = {
     -- Suite default since 2026-11-14 (UX-001 direction B).
@@ -123,8 +137,7 @@ function NS.OpenAppearanceSettings()
         frame=CreateFrame("Frame","MyForeverChatSettings",context.parent,"BackdropTemplate")
         frame:SetSize(480,420)
         frame:SetPoint("CENTER",context.parent,"CENTER",0,0)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetFrameLevel(context.parent:GetFrameLevel()+20)
+        applyLayer(frame,{above=context.parent,raise=20})
         frame:EnableMouse(true)
         frame:SetClampedToScreen(true)
         frame:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=10,
@@ -138,6 +151,8 @@ function NS.OpenAppearanceSettings()
         help:SetPoint("TOPLEFT",24,-50); help:SetText("修改即时保存；可单独恢复默认外观。")
         local close=context.button(frame,"×",30,28,function() frame:Hide() end)
         close:SetPoint("TOPRIGHT",-12,-12)
+        local MFS = rawget(_G, "MyForeverStyle")
+        if type(MFS) == "table" and MFS.AddLayerButton then frame.layerButton = MFS.AddLayerButton(frame, "chat", close, -8) end
         frame.fontSlider=makeSlider(frame,30,-99,12,22,function(value)
             apply({fontSize=value})
         end)

@@ -540,6 +540,11 @@ function NS.HandleCommand(message)
         else local _,status=NS.MouseoverStatus();NS.Print(status.."；/mytargets hover on 或 off。") end
     elseif command=="macro" then macroHelp()
     elseif command=="native" then nativeProbe(argument)
+    elseif command=="arrowcheck" then
+        local lines=NS.HoverCheck and NS.HoverCheck() or {"箭头检查不可用，请 /reload。"}
+        NS.DB.lastArrowCheck={time=NS.Read(date,"%Y-%m-%d %H:%M:%S"),lines=lines}
+        NS.Print("头顶箭头检查（已存档，/reload 后可读取）：")
+        for _,line in ipairs(lines) do NS.Print(line) end
     elseif command=="plates" then
         if argument=="on" or argument=="off" then NS.SetDetectionEnabled(argument=="on")
         else local _,status=NS.DetectionStatus();NS.Print(status.."；/mytargets plates on 或 off。") end

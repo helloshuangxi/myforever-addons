@@ -6,7 +6,7 @@ namespace MyForeverManager.Core;
 
 public static class ManagerVersion
 {
-    public const string Current = "0.7.0";
+    public const string Current = "0.8.0";
 }
 
 public record AddonDefinition(string Id, string DisplayName, string Description, string ManifestUrl);
@@ -18,7 +18,9 @@ public static class AddonCatalog
         new AddonDefinition("MyForeverChat", "微信式聊天", "把私聊、频道和社区群聊整理在熟悉的聊天窗口里。", "https://afabiaoge.xyz/latest.json"),
         new AddonDefinition("MyForeverProfessions", "商业技能助手", "查看专业进度、材料缺口与训练师，调整采集提示。", "https://afabiaoge.xyz/professions/latest.json"),
         new AddonDefinition("MyForeverNavigator", "世界向导", "查找声望军需官、材料商人与特殊 NPC，收藏地点并查看地图方向。", "https://afabiaoge.xyz/navigator/latest.json"),
-        new AddonDefinition("MyForeverTargets", "目标选择", "集中查看友方、敌方及敌人的目标，显示血量与自身相关效果。", "https://afabiaoge.xyz/targets/latest.json")
+        new AddonDefinition("MyForeverTargets", "目标选择", "集中查看友方、敌方及敌人的目标，显示血量与自身相关效果。", "https://afabiaoge.xyz/targets/latest.json"),
+        new AddonDefinition("MyForeverOneKey", "一键输出", "设一个按键，按天赋自动准备优先级宏，由游戏判断哪个技能放得出。", "https://afabiaoge.xyz/onekey/latest.json"),
+        new AddonDefinition("MyForeverSealWheel", "滚轮圣印", "圣骑士专用：按住快捷键滚动滚轮切换并施放圣印。", "https://afabiaoge.xyz/sealwheel/latest.json")
     };
 
     public static AddonDefinition Require(AddonDefinition addon) =>

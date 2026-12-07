@@ -16,7 +16,7 @@
 --
 -- Every widget call is guarded: a missing method is skipped instead of raising,
 -- because a styling helper must never break an addon in a client variant.
-local VERSION = 5
+local VERSION = 6
 local existing = rawget(_G, "MyForeverStyle")
 if type(existing) == "table" and (tonumber(existing.version) or 0) >= VERSION then return end
 
@@ -338,7 +338,6 @@ function S.Toast(anchor, message, kind, seconds)
         t = CreateFrame("Frame", nil, UIParent)
         if not t then return nil end
         S.toastFrame = t
-        call(t, "SetFrameStrata", "DIALOG")
         call(t, "SetHeight", 30)
         S.Round(t, "outer", S.alpha.toast, 9)
         t.stripe = call(t, "CreateTexture", nil, "ARTWORK")
@@ -357,13 +356,17 @@ function S.Toast(anchor, message, kind, seconds)
     end
     call(t.text, "SetText", message)
     S.SetType(t.text, "secondary", "text")
-    local width = tonumber(call(t.text, "GetStringWidth")) or (#message * 6)
+    local width = tonumber((call(t.text, "GetStringWidth"))) or (#message * 6)
     call(t, "SetWidth", math.min(420, math.max(120, width + 30)))
     call(t.stripe, "SetVertexColor", S.Color(toastStripe[kind] or "accent"))
     call(t, "ClearAllPoints")
     local visible = anchor and call(anchor, "IsVisible")
     if visible then call(t, "SetPoint", "BOTTOM", anchor, "TOP", 0, 8)
     else call(t, "SetPoint", "TOP", UIParent, "TOP", 0, -140) end
+    -- Same layer as the panel it answers, never above the game's own menus.
+    local strata = visible and call(anchor, "GetFrameStrata") or nil
+    call(t, "SetFrameStrata", type(strata) == "string" and strata ~= "TOOLTIP" and strata or "MEDIUM")
+    call(t, "SetFrameLevel", math.min(9000, (tonumber((visible and call(anchor, "GetFrameLevel"))) or 0) + 40))
     t.age, t.hold = 0, tonumber(seconds) or TOAST_HOLD
     call(t, "SetAlpha", 1)
     call(t, "Show")
@@ -865,6 +868,9 @@ if type(SlashCmdList) == "table" then
     SLASH_MYFOREVERLAYOUT1, SLASH_MYFOREVERLAYOUT2 = "/myui", "/mylayout"
     SlashCmdList.MYFOREVERLAYOUT = function(message)
         local word = type(message) == "string" and message:lower():match("^%s*(%S*)") or ""
+        if (word == "layer" or word == "层级") and S.LayerCommand then
+            return S.LayerCommand(tostring(message):match("^%s*%S+%s*(.*)$") or "")
+        end
         if word == "sound" or word == "音效" then
             local on = S.SetSoundEnabled(not S.SoundEnabled())
             S.Toast(nil, on and "我的无限：菜单音效已开启" or "我的无限：菜单音效已关闭", "success")
@@ -1111,4 +1117,200 @@ function S.SkinScroll(scroll)
         call(track, "SetWidth", 2)
     end
     return bar
+end
+
+-- 界面层级 (v6). Every 我的无限 frame sits in a strata the player picks per
+-- addon, so bags, the game menu, settings and system dialogs are never hidden
+-- behind ours. Default is 低.
+--   低 LOW    : under bags, character/spellbook panels, action bars, menus.
+--   中 MEDIUM : the bags' own layer; whichever was clicked last is on top.
+--   高 HIGH   : above bags, still under the game menu, settings and dialogs.
+-- S.ApplyLayer(frame, addon, opts) sets and remembers a frame.
+--   opts.above = frame : popup over its owner (same strata, owner level + raise)
+--   opts.follow = frame: decoration that copies that frame's strata and level
+--   opts.raise = n     : levels above owner/follow (default 10)
+--   opts.level = n     : fixed level when there is no owner (menus over panels)
+--   opts.toplevel      : main window; clicking it raises it over its siblings
+-- Protected frames are only changed out of combat; a change made in combat is
+-- applied when combat ends. Saved in MyForeverStyleDB.layers[addon].
+S.layerOrder = { "low", "medium", "high" }
+S.layerStrata = { low = "LOW", medium = "MEDIUM", high = "HIGH" }
+S.layerNames = { low = "低", medium = "中", high = "高" }
+S.layerHints = {
+    low = "低：不挡背包、角色面板、动作条和系统菜单",
+    medium = "中：和背包同层，谁后点谁在上面",
+    high = "高：盖在背包上面，但不挡系统菜单和对话框",
+}
+S.layerAddons = {
+    chat = "微信式聊天", coach = "行为采集", fieldkit = "随身手册", macros = "个人宏工坊",
+    navigator = "世界向导", onekey = "一键输出", professions = "商业技能助手",
+    sealwheel = "滚轮圣印", targets = "目标选择",
+}
+local layerList, layerByFrame, layerPending, layerButtons = {}, {}, {}, {}
+S.layerList = layerList
+
+function S.GetLayer(addon)
+    local db = rawget(_G, "MyForeverStyleDB")
+    local layers = type(db) == "table" and type(db.layers) == "table" and db.layers or nil
+    local key = layers and layers[addon]
+    if S.layerStrata[key] then return key end
+    return "low"
+end
+function S.LayerStrata(addon) return S.layerStrata[S.GetLayer(addon)] end
+
+local function layerBlocked(frame)
+    if not (InCombatLockdown and InCombatLockdown() == true) then return false end
+    return call(frame, "IsProtected") and true or false
+end
+local function applyLayerEntry(e)
+    local frame, opts = e.frame, e.opts
+    if layerBlocked(frame) then layerPending[frame] = true return false end
+    layerPending[frame] = nil
+    local strata = opts.follow and call(opts.follow, "GetFrameStrata") or nil
+    if type(strata) ~= "string" then strata = S.LayerStrata(e.addon) end
+    call(frame, "SetFrameStrata", strata)
+    local owner = opts.above or opts.follow
+    if owner then
+        local base = tonumber((call(owner, "GetFrameLevel"))) or 0
+        call(frame, "SetFrameLevel", math.min(9000, base + (tonumber(opts.raise) or 10)))
+    elseif tonumber(opts.level) then
+        call(frame, "SetFrameLevel", tonumber(opts.level))
+    end
+    if opts.toplevel then call(frame, "SetToplevel", true) end
+    return true
+end
+
+function S.ApplyLayer(frame, addon, opts)
+    if type(frame) ~= "table" or type(addon) ~= "string" then return nil end
+    local e = layerByFrame[frame]
+    if not e then
+        e = { frame = frame }
+        layerByFrame[frame] = e
+        layerList[#layerList + 1] = e
+    end
+    e.addon, e.opts = addon, type(opts) == "table" and opts or {}
+    -- A popup re-reads its owner's level each time it opens: the owner may
+    -- have been raised (toplevel) since.
+    if (e.opts.above or e.opts.follow) and not e.hooked and has(frame, "HookScript") then
+        e.hooked = true
+        call(frame, "HookScript", "OnShow", function() applyLayerEntry(e) end)
+    end
+    applyLayerEntry(e)
+    return frame
+end
+
+local function paintLayerButton(b)
+    local key = S.GetLayer(b.layerAddon)
+    call(b, "SetText", "层级 " .. S.layerNames[key])
+    S.SetButtonKind(b, key == "low" and "quiet" or "selected")
+end
+
+function S.RefreshLayers(addon)
+    for _, e in ipairs(layerList) do
+        if addon == nil or e.addon == addon then applyLayerEntry(e) end
+    end
+    for _, b in ipairs(layerButtons) do paintLayerButton(b) end
+end
+
+-- addon nil = every 我的无限 addon. Returns the stored key or nil.
+function S.SetLayer(addon, key)
+    if not S.layerStrata[key] then return nil end
+    local db = rawget(_G, "MyForeverStyleDB")
+    if type(db) ~= "table" then db = {}; _G.MyForeverStyleDB = db end
+    if type(db.layers) ~= "table" then db.layers = {} end
+    if addon == nil then
+        for name in pairs(S.layerAddons) do db.layers[name] = key end
+        for _, e in ipairs(layerList) do db.layers[e.addon] = key end
+    else
+        db.layers[addon] = key
+    end
+    S.RefreshLayers(addon)
+    return key
+end
+
+function S.CycleLayer(addon)
+    local current = S.GetLayer(addon)
+    for i, key in ipairs(S.layerOrder) do
+        if key == current then return S.SetLayer(addon, S.layerOrder[i % #S.layerOrder + 1]) end
+    end
+    return S.SetLayer(addon, "low")
+end
+
+-- Small pill "层级 低/中/高" for a settings panel or title bar; each click
+-- moves to the next layer. Tooltip explains the three choices.
+function S.LayerButton(parent, addon, width)
+    local b = S.Pill(parent, "层级 低", width or 64, function(self)
+        local key = S.CycleLayer(self.layerAddon)
+        if key then S.Toast(self, (S.layerAddons[self.layerAddon] or "界面") .. "：" .. S.layerHints[key], "success") end
+        local refresh = GameTooltip and call(GameTooltip, "IsOwned", self) and call(self, "GetScript", "OnEnter")
+        if refresh then refresh(self) end
+    end)
+    if not b then return nil end
+    b.layerAddon = addon
+    local enter, leave = call(b, "GetScript", "OnEnter"), call(b, "GetScript", "OnLeave")
+    call(b, "SetScript", "OnEnter", function(self)
+        if enter then enter(self) end
+        if not GameTooltip then return end
+        call(GameTooltip, "SetOwner", self, "ANCHOR_BOTTOM")
+        call(GameTooltip, "AddLine", "界面层级：" .. S.layerNames[S.GetLayer(self.layerAddon)])
+        for _, key in ipairs(S.layerOrder) do call(GameTooltip, "AddLine", S.layerHints[key], 0.8, 0.82, 0.9, true) end
+        call(GameTooltip, "AddLine", "点击切换。/myui layer 低|中|高 可一次改全部插件。", 0.55, 0.6, 0.75, true)
+        call(GameTooltip, "Show")
+    end)
+    call(b, "SetScript", "OnLeave", function(self)
+        if leave then leave(self) end
+        if GameTooltip then call(GameTooltip, "Hide") end
+    end)
+    layerButtons[#layerButtons + 1] = b
+    paintLayerButton(b)
+    return b
+end
+
+-- Same pill placed to the left of `anchor` (usually a title bar's close
+-- button), raised above the title's drag handle so clicks reach it.
+function S.AddLayerButton(parent, addon, anchor, x, y, width)
+    local b = S.LayerButton(parent, addon, width)
+    if not b then return nil end
+    if anchor then call(b, "SetPoint", "RIGHT", anchor, "LEFT", x or -6, y or 0) end
+    call(b, "SetFrameLevel", (tonumber((call(parent, "GetFrameLevel"))) or 0) + 8)
+    return b
+end
+
+local layerWords = { ["低"] = "low", low = "low", ["中"] = "medium", medium = "medium", mid = "medium",
+    ["高"] = "high", high = "high" }
+function S.LayerCommand(rest)
+    local say = function(text)
+        if DEFAULT_CHAT_FRAME then call(DEFAULT_CHAT_FRAME, "AddMessage", "|cff7c93ff我的无限|r " .. text) end
+    end
+    local word = type(rest) == "string" and rest:lower():match("^%s*(%S*)") or ""
+    local key = layerWords[word]
+    if key then
+        S.SetLayer(nil, key)
+        say("全部插件的界面层级已设为「" .. S.layerNames[key] .. "」。" .. S.layerHints[key])
+        return key
+    end
+    say("界面层级：/myui layer 低|中|高（一次改全部插件；各插件设置里的「层级」按钮只改它自己）")
+    local seen = {}
+    for _, e in ipairs(layerList) do
+        if not seen[e.addon] then
+            seen[e.addon] = true
+            say("  " .. (S.layerAddons[e.addon] or e.addon) .. "：" .. S.layerNames[S.GetLayer(e.addon)])
+        end
+    end
+    return nil
+end
+
+do
+    local events = CreateFrame and CreateFrame("Frame")
+    if events then
+        call(events, "RegisterEvent", "PLAYER_REGEN_ENABLED")
+        call(events, "RegisterEvent", "PLAYER_LOGIN")
+        call(events, "SetScript", "OnEvent", function(_, event)
+            -- PLAYER_LOGIN: saved choices are loaded only after the files ran.
+            if event == "PLAYER_LOGIN" then S.RefreshLayers() return end
+            for _, e in ipairs(layerList) do
+                if layerPending[e.frame] then applyLayerEntry(e) end
+            end
+        end)
+    end
 end

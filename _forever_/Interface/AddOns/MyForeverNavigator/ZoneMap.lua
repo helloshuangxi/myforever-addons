@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "navigator", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 
 -- 半透明区域大地图小窗（ZoneMap）：
 -- 1. 尺寸默认参考系统小地图，支持右下角拖拽自由缩放窗口大小（保持大地图 3:2 比例），
@@ -1389,7 +1403,7 @@ do
         local popup = CreateFrame("Frame", "MyForeverNavigatorZoneMapSearchPopup", UIParent, "BackdropTemplate")
         popup:SetSize(248, 40)
         popup:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -2)
-        popup:SetFrameStrata("DIALOG")
+        applyLayer(popup, { above = bar, raise = 20 })
         popup:SetClampedToScreen(true)
         popup:EnableMouse(true)
         popup:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
@@ -1762,7 +1776,7 @@ function NS.CreateZoneMap()
     local Style = MyForeverStyle
     root = CreateFrame("Frame", "MyForeverNavigatorZoneMap", UIParent, "BackdropTemplate")
     root:SetSize(225, 169)
-    root:SetFrameStrata("LOW")
+    applyLayer(root)
     root:SetClampedToScreen(true)
     root:SetMovable(true)
     root:EnableMouse(false)

@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -110,7 +124,7 @@ function NS.CreateLauncher()
     if NS.Launcher or not NS.DB then return end
     local icon=CreateFrame("Button","MyForeverTargetsLauncher",UIParent,"BackdropTemplate")
     icon:SetSize(42,42)
-    icon:SetFrameStrata("MEDIUM")
+    applyLayer(icon)
     icon:SetFrameLevel(30)
     -- Match the shared Chat / Professions / Navigator launcher appearance.
     icon:SetBackdrop(ICON_BACKDROP)
@@ -130,8 +144,7 @@ function NS.CreateLauncher()
     -- Independent UIParent ownership avoids inheriting protected unit buttons.
     local menu=CreateFrame("Frame","MyForeverTargetsLauncherMenu",UIParent,"BackdropTemplate")
     menu:SetSize(MENU_WIDTH,MENU_HEIGHT)
-    menu:SetFrameStrata("DIALOG")
-    menu:SetFrameLevel(30)
+    applyLayer(menu,{above=icon,raise=20})
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
     menu:SetBackdrop(BACKDROP)
@@ -148,6 +161,8 @@ function NS.CreateLauncher()
     menu.close.label:SetPoint("CENTER")
     menu.close.label:SetText("×")
     menu.close:SetScript("OnClick",function() menu:Hide() end)
+    local MFS = rawget(_G, "MyForeverStyle")
+    if type(MFS) == "table" and MFS.AddLayerButton then menu.layerButton = MFS.AddLayerButton(menu, "targets", menu.close, -4, 0, 56) end
     menuButton(menu,"friendly",28,function() NS.SetPanelShown("friendly") end)
     menuButton(menu,"enemy",52,function() NS.SetPanelShown("enemy") end)
     menuButton(menu,"show",76,function() NS.SetShown(true) end).label:SetText("全部打开")

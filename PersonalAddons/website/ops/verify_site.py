@@ -103,6 +103,9 @@ if (root / 'navigator').exists():
     portal['MyForeverNavigator'] = verify_catalog(root / 'navigator', 'MyForeverNavigator', 'https://afabiaoge.xyz/navigator/', 2)
 if (root / 'targets').exists():
     portal['MyForeverTargets'] = verify_catalog(root / 'targets', 'MyForeverTargets', 'https://afabiaoge.xyz/targets/', 2)
+for slug, addon in (('onekey', 'MyForeverOneKey'), ('sealwheel', 'MyForeverSealWheel')):
+    if (root / slug / 'latest.json').exists():
+        portal[addon] = verify_catalog(root / slug, addon, f'https://afabiaoge.xyz/{slug}/', 2)
 assert render_portal(html, portal) == html, 'Stale or mismatched portal cards'
 assert len(re.findall(r'<article\b[^>]*\bdata-addon=', html)) == len(portal), 'Portal must contain exactly one card per add-on'
 assert len(re.findall(r'<a\b[^>]*href="[^"]+\.zip"[^>]*\bdownload', html)) == len(portal), 'Portal must expose one download per add-on'

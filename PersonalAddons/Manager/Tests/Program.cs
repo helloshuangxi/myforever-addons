@@ -124,9 +124,11 @@ void Journal(string game, bool hadOriginal, bool committed = false)
 }
 try
 {
-    await Test("four independently managed official addons include Targets", () =>
+    await Test("six independently managed official addons include Targets, OneKey and SealWheel", () =>
     {
-        Assert(AddonCatalog.All.Count == 4 && AddonCatalog.All.Select(x => x.Id).Distinct().Count() == 4);
+        Assert(AddonCatalog.All.Count == 6 && AddonCatalog.All.Select(x => x.Id).Distinct().Count() == 6);
+        Assert(AddonCatalog.All.Single(x => x.Id == "MyForeverOneKey").ManifestUrl == "https://afabiaoge.xyz/onekey/latest.json");
+        Assert(AddonCatalog.All.Single(x => x.Id == "MyForeverSealWheel").ManifestUrl == "https://afabiaoge.xyz/sealwheel/latest.json");
         Assert(navigator.ManifestUrl == "https://afabiaoge.xyz/navigator/latest.json");
         Assert(targets.ManifestUrl == "https://afabiaoge.xyz/targets/latest.json");
         return Task.CompletedTask;

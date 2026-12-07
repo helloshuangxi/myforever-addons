@@ -2,7 +2,7 @@
 ## Title: 我的无限 · |cffe8be75商业技能助手|r
 ## Notes: 专业进度、训练推荐、附近训练师、巡矿路线自动导航与小地图资源提醒、矿草闪光及提示音。/myprof
 ## Author: Hyder
-## Version: 0.5.1-dev.1
+## Version: 0.5.1
 ## OptionalDeps: Questie, QuestieDB
 ## SavedVariables: MyForeverStyleDB
 ## SavedVariablesPerCharacter: MyForeverProfessionsDB

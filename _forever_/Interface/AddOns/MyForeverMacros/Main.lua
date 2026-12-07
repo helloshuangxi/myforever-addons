@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "macros", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -127,7 +141,7 @@ local function showPicker(destination)
         picker = CreateFrame("Frame", "MyForeverSpellPicker", frame, "BackdropTemplate")
         picker:SetSize(300, 372)
         picker:SetPoint("CENTER", frame, "CENTER", 90, 0)
-        picker:SetFrameStrata("DIALOG")
+        applyLayer(picker, { above = frame, raise = 20 })
         picker:SetClampedToScreen(true)
         picker:EnableMouse(true)
         Style.Panel(picker, "popup")
@@ -184,6 +198,7 @@ end
 
 local function createUI()
     frame = CreateFrame("Frame", "MyForeverMacrosFrame", UIParent, "BackdropTemplate")
+    applyLayer(frame, { toplevel = true })
     frame:SetSize(600, 458)
     frame:SetPoint("CENTER")
     frame:SetClampedToScreen(true)
@@ -191,6 +206,8 @@ local function createUI()
     frame:EnableMouse(true)
     Style.Panel(frame, "window")
     frame.bar = Style.TitleBar(frame, "宏工坊")
+    local MFS = rawget(_G, "MyForeverStyle")
+    if type(MFS) == "table" and MFS.AddLayerButton then frame.layerButton = MFS.AddLayerButton(frame.bar, "macros", frame.bar.close) end
     if Style.HintBar then Style.HintBar(frame, { { "Esc", "关闭" } }, "/myui 摆放面板") end
     frame.bar.handle:EnableMouse(true)
     frame.bar.handle:RegisterForDrag("LeftButton")

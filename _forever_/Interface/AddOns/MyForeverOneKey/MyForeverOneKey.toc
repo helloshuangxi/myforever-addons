@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: 我的无限 · |cff7c93ff一键输出|r
+## Notes: 全职业一键输出：每次按键执行优先级宏，由游戏判断哪个技能放得出；脱战时按自己和目标的状态重写按键（圣骑士：圣印、圣印舞、精英起手、低蓝）。/ok 或 /onekey
+## Author: Hyder
+## Version: 0.8.1
+## SavedVariablesPerCharacter: MyForeverOneKeyDB
+
+MyForeverStyle.lua
+Profiles.lua
+Core.lua
+Secure.lua
+Advisor.lua
+HUD.lua
+Config.lua
+Main.lua

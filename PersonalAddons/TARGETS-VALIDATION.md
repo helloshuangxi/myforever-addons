@@ -1,4 +1,17 @@
+## 2026-12-06 0.3.2 PVP 超距判断与小队/团队格悬停头顶箭头（本机，未游戏实测）
+
+用户反馈：PVP 中团队距离判断不对，很远的友方仍显示可施法（格子不变暗）；悬停本插件友方面板“小队/团队”页签的格子时，角色头上没有箭头（到处都没有；附近页签此前实测可见）。
+
+**距离：** 原 `applyRangeFade` 依次用 UnitInRange、精确距离（UnitDistanceSquared/UnitPosition）、LibRangeCheck，全部读不到或只得到“≤40 码”区间时一律保持不暗。战场里这些接口常常不可用、被隐藏或只给区间，于是远处队友也是亮的。现在的顺序：① `UnitIsVisible` 公开为 false（客户端已不加载，通常在百码外或不同区域/相位）时直接变暗；② 用本人已学的 40 码友方法术调用 `C_Spell.IsSpellInRange`（旧接口 `IsSpellInRange` 按名字兜底），公开布尔直接用，隐藏值交给 `SetAlphaFromBoolean`；可用法术：圣骑士 635/19750、牧师 2050/2061/17/139、德鲁伊 5185/774/8936、萨满 331/8004；③ UnitInRange 连 checked 也被隐藏时，小队/团队槽位把隐藏的 inRange 交给原生透明度接口；④ 原有精确距离与 LibRangeCheck 回退不变。没有 40 码友方法术的职业行为与旧版相同。法术缓存在 SPELLS_CHANGED 等事件后重读。
+
+**箭头：** 箭头只挂在该队友真实姓名板上方。旧查找只接受 `nameplateN` 令牌声明，并要求 `GetNamePlateForUnit(nameplateN)` 反查一致；如果客户端给队友姓名板标的是队伍令牌（party1/raid5）或只标在 `UnitFrame.unit` 上，就会找不到。`Hover.lua` 新增 `NS.ScanPlatesForGUID` 兜底：遍历 `C_NamePlate.GetNamePlates()`，读姓名板声明的任意有效单位（namePlateUnitToken/unitToken/GetUnit/UnitFrame.unit/displayedUnit），只有该单位的公开 GUID 等于悬停 GUID 才挂箭头；禁用、隐藏或身份隐藏的姓名板一律不用。这只是推测的原因，没有游戏证据。为此新增只读诊断 `/mytargets arrowcheck`：报告悬停格、鼠标下框体、友方姓名板开关、GUID 匹配的令牌及其姓名板状态、屏幕姓名板中声明为此人的数量和最终查找结果，同时存进 `MyForeverTargetsDB.lastArrowCheck`（/reload 后可从存档读取）。同日一度误解为“游戏自带框体”并加了悬停自带框体出箭头的功能，已按用户更正完全撤回，没有留下代码或设置。
+
+**检查：** VM 里没有 lupa，用 LuaTeX(Lua 5.3)＋5.1 兼容垫片逐套运行 33 套 Targets 模拟，全部通过；raid_tools 78→89（法术优先、隐藏值、不可见变暗、无法术回退），world_indicators 69→81（队伍令牌声明的姓名板、UnitFrame.unit 声明、声明他人不用、隐藏/禁用失败关闭、诊断报告）。`tools/check_addons.py` 需要 lupa，本轮未运行。
+
+**未验证：** 尚未在游戏中 /reload 实测。战场里 `C_Spell.IsSpellInRange` 对队友的返回、`UnitIsVisible` 的公开性、小队/团队格悬停时箭头是否出现（如不出，用 /mytargets arrowcheck 结果定位）、PVP 中友方姓名板是否显示，都需要实测。未打发行包，未发布官网或管理器。
+
 > 2026-11-17 本机0.2.8死亡保护修正候选已完成：session65里玩家活着、悬停自己，但原目标尸体触发未限定单位的dead保护。仅NearbyCast的名称宏、fallback及清键状态驱动改为明确@player，受术者help/harm/nodead、身份/唯一性核验、切目标与恢复顺序保留。NAME_BRIDGE_PRE/POST增加版本、配置命令/键、玩家与原目标死亡API及显式原生条件的公开值/状态、实际内部宏固定前缀吻合诊断；POST另记after值。无宏正文、秘密值或错误堆栈，诊断不授权动作，不新增5秒窗口/尝试编号。29 Lua语法、29套12916项离线回归通过（legacy336，原203），日志最大47字段，独立复核通过；尸体/活/空原目标、自身/另一友方、玩家死亡、状态驱动、读取异常/秘密、日志关闭/异常/Leave重入均覆盖。离线模型非原生宏执行，实际施法与恢复仍待用户复测，不扩大为全部间歇性/战斗问题已修复。当前33运行文件中仅NearbyCast、Core、TOC、README变化，其余29与0.2.7备份一致。未启动/操作/重载游戏、未手动改WTF/用户宏/永久键位、未发布或生成公开ZIP。步骤与冻结凭证见 `research/friendly-cast-death-20261117/TEST.md`、`candidate-validation-0.2.8.json`。
+
 
 > 2026-11-16 本机0.2.7修复单位匹配诊断提前结束：单地址失效永久退役，整轮及日志继续；每次新退役重置测试组，已失效原地址不复活、不更新冻结epoch。新增INVALIDATED逐地址原因和事件、LIFECYCLE事件前后真实元数据、ROW原始与有效比较分离、END真实停止来源及最后失效地址。少于两个有效地址也继续诊断，不能计为有效双单位观察。只读生命周期接口及Main事件顺序经生产模块集成回归；修正日志重入和旧START误停新会话。29 Lua语法、29套12783项离线检查通过（单位匹配318、生命周期显示432、Main名单集成120），独立复核无遗留阻断。40为完成样本上限，过时部分ROW可额外保留；仍有180秒及5000事件环形缓冲。真实副本正匹配待用户验证，未操作/启动/重载游戏、未改宏/键位或WTF、未发布及生成公开包。既有友方/焦点/施法等27个文件与0.2.6备份字节一致；显示模块只加只读元数据。测试见 `research/instance-actions-20261116/UNITMATCH-TEST-0.2.7.md`，冻结凭证 `candidate-validation-0.2.7.json`。
 

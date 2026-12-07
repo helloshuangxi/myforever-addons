@@ -1,8 +1,41 @@
 {
   "schema_version": 1,
   "name": "MyForeverTargets",
-  "latest": "0.3.1",
+  "latest": "0.3.3",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverTargets",
+      "display_name": "我的无限 · 目标选择",
+      "homepage": "https://afabiaoge.xyz/targets/",
+      "installation": "完整退出游戏，将 MyForeverTargets 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
+      "automatic_install": false,
+      "version": "0.3.3",
+      "channel": "trial",
+      "published_at": "2026-12-07",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "界面层级：窗口默认放在「低」层级，不再挡住背包、角色面板、动作条和系统菜单；输入 /myui layer 可在 低 / 中 / 高 之间切换，弹出菜单跟随所属窗口。团队助手抽屉、右键菜单与诊断窗口一并跟随。",
+        "PVP 超距变暗（0.3.2）：优先用本人已学的 40 码友方法术判断队友能否施法，客户端已不加载的远处队友直接变暗；没有 40 码友方法术的职业与旧版一致。",
+        "小队/团队格悬停头顶箭头（0.3.2）：姓名板查找新增按公开 GUID 遍历屏幕姓名板的兜底，并加只读诊断 /mytargets arrowcheck。"
+      ],
+      "validation": [
+        "117 个 MyForever Lua 文件按 Lua 5.1 编译全部通过，97 套离线模拟测试中 96 套通过（唯一未过的是本机未安装的第三方 Details 插件测试，与本插件无关）；作者本机进游戏 /reload 加载无报错。",
+        "脱机模拟测试 + Lua 5.1 编译通过，本机游戏已加载无报错，功能未逐项实测；模拟测试不等同游戏实测。",
+        "战场中队友距离接口的返回、悬停箭头是否出现均未实测；战斗中任意同名怪 GUID 自动设焦点尚未解决，副本受限敌方格仍为只读显示。"
+      ],
+      "package_note": "插件源码、内嵌共享样式、MIT 许可、第三方库许可与公开说明/验证范围；无 WTF、SavedVariables、个人配置或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverTargets-0.3.3-Trial.zip",
+        "filename": "MyForeverTargets-0.3.3-Trial.zip",
+        "size_bytes": 291082,
+        "sha256": "62efe2716e456b1905de8e0f675cd94a204c97c3d4aacb17653cca390427b7e7"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverTargets",

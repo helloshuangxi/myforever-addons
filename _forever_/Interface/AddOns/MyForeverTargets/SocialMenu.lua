@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Out-of-combat unified friendly Right-Click menu: WeChat whisper, trade,
 -- follow, inspect, group management, copy full name, secure Set/Clear Focus,
 -- and an inline row of 9 native SecureActionButtonTemplate raid-target marks.
@@ -167,7 +181,7 @@ function S.ShowCopyBox(targetName)
         local box = CreateFrame("Frame", "MyForeverTargetsCopyName", UIParent, "BackdropTemplate")
         box:SetSize(244, 68)
         box:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-        box:SetFrameStrata("DIALOG")
+        applyLayer(box)
         box:SetFrameLevel(50)
         box:SetClampedToScreen(true)
         box:EnableMouse(true)
@@ -284,7 +298,7 @@ local function ensureMenu()
     if S.menu then return S.menu end
     local m = CreateFrame("Frame", "MyForeverTargetsSocialMenu", UIParent, "BackdropTemplate")
     m:SetSize(MENU_WIDTH, 160)
-    m:SetFrameStrata("DIALOG")
+    applyLayer(m)
     m:SetFrameLevel(45)
     m:SetClampedToScreen(true)
     m:EnableMouse(true)

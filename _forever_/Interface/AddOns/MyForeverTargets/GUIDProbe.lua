@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- The production policy uses the player's own @mouseover macros. Do not even
 -- create the historical experiment's event frame or secure binding owners.
 if not NS.Public(NS.NativeMacroOnly) or NS.NativeMacroOnly~=false then
@@ -436,7 +450,7 @@ local function createPanel()
     local panel=CreateFrame("Frame","MyForeverTargetsGUIDProbePanel",UIParent,"BackdropTemplate")
     panel:SetSize(724,244)
     panel:SetPoint("CENTER")
-    panel:SetFrameStrata("DIALOG")
+    applyLayer(panel,{level=60})
     panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
     panel:SetBackdropColor(.035,.045,.065,.98)
     panel:SetBackdropBorderColor(.65,.75,.88,1)

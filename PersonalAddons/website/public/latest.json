@@ -5,28 +5,28 @@
   "homepage": "https://afabiaoge.xyz/",
   "installation": "完整退出游戏，替换 _forever_/Interface/AddOns/MyForeverChat 文件夹，保留 WTF，然后重启游戏。",
   "automatic_install": false,
-  "version": "0.10.12",
+  "version": "0.10.13",
   "channel": "trial",
-  "published_at": "2026-12-05",
+  "published_at": "2026-12-07",
   "compatibility": {
     "product": "国服魔兽世界：无限",
     "client": "1.60.1",
     "interface": 16001
   },
   "changes": [
-    "强化团队、小队、公会、私聊与战网快捷回复窗口的颜色区分，避免多窗并开时发错频道：团队（橙）、小队（蓝）、公会（绿）、私聊（粉紫）、战网（天青）、群聊（靛紫）。",
-    "每个快捷回复窗口均配备频道色外边框、5px 左侧色条、染色顶栏、同色「发送」按钮与聚焦底部高亮条，并将标题改为清晰的 [团队] / [小队] / [公会] / [私聊] 角色名 标签，同时保证深浅主题文字对比度。"
+    "界面层级：窗口默认放在「低」层级，不再挡住背包、角色面板、动作条和系统菜单；输入 /myui layer 可在 低 / 中 / 高 之间切换，弹出菜单跟随所属窗口。复制窗、表情、游戏动作与频道设置弹层位于聊天窗口之上。",
+    "修复界面构建函数超过 Lua 5.1 的 60 个上值上限、进入游戏报错的问题。"
   ],
   "validation": [
-    "16 个 Lua 5.1 文件语法检查与 16 套聊天模拟回归（共 2,385 项断言）通过，覆盖团队/小队/公会/私聊快捷窗的外框、顶栏、左侧色条、底色微染、发送按钮差异与深浅主题对比度保护；模拟检查不等同游戏实测。",
-    "本次没有操作或重载游戏客户端：真实游戏内多窗口色彩观感与快捷键手感仍需玩家进游戏验证。",
-    "真实社区收发、玩家交易回执与私聊投递仍需相应场景实测。"
+    "117 个 MyForever Lua 文件按 Lua 5.1 编译全部通过，97 套离线模拟测试中 96 套通过（唯一未过的是本机未安装的第三方 Details 插件测试，与本插件无关）；作者本机进游戏 /reload 加载无报错。",
+    "脱机模拟测试 + Lua 5.1 编译通过，本机游戏已加载无报错，功能未逐项实测；模拟测试不等同游戏实测。",
+    "层级切换的实际遮挡效果、多小窗与弹层叠放尚待进游戏逐项验收。"
   ],
   "package_note": "插件源码、素材、说明与许可；无 WTF、SavedVariables、个人配置、聊天或日志。",
   "download": {
-    "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.12-Trial.zip",
-    "filename": "MyForeverChat-0.10.12-Trial.zip",
-    "size_bytes": 146205,
-    "sha256": "c8ce3317ab7a68b047d4b414034edb8aafa19dbbb8cd075f11271fc0f59448fe"
+    "url": "https://afabiaoge.xyz/downloads/MyForeverChat-0.10.13-Trial.zip",
+    "filename": "MyForeverChat-0.10.13-Trial.zip",
+    "size_bytes": 150313,
+    "sha256": "08c489aa4706c0818525ca98b8b149172584e24f6742e78232751977bdc35f13"
   }
 }

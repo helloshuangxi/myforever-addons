@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Phase 1 Raid Helper utilities: ready-check state, incoming resurrection,
 -- role/leader/subgroup metadata, group-transition auto-tab, leader actions,
 -- out-of-combat raid audit, and an unprotected collapsible drawer.
@@ -483,7 +497,7 @@ function R.EnsureDrawer()
     if R.drawer then return R.drawer end
     local d = CreateFrame("Frame", "MyForeverTargetsRaidDrawer", UIParent, "BackdropTemplate")
     d:SetSize(256, 156)
-    d:SetFrameStrata("DIALOG")
+    applyLayer(d)
     d:SetFrameLevel(40)
     d:SetClampedToScreen(true)
     d:EnableMouse(true)
@@ -562,7 +576,8 @@ function R.EnsureDrawer()
     end)
     d.rangeBtn:SetPoint("TOPLEFT", 130, -84)
     d.rangeBtn.tipTitle = "友方超距半透明"
-    d.rangeBtn.tipLines = { "超过施法射程（约 40 码）的友方格自动变暗，方便治疗一眼识别范围。" }
+    d.rangeBtn.tipLines = { "超过施法射程（约 40 码）的友方格自动变暗，方便治疗一眼识别范围。",
+        "优先用你会的 40 码治疗技能判断（圣骑士、牧师、德鲁伊、萨满）；客户端已不加载的远处队友直接变暗。" }
 
     -- Row 4: Alert animations toggle & live 8s preview
     local THRESHOLD_NEXT = { [0.35] = 0.50, [0.50] = 0.25, [0.25] = 0.35 }

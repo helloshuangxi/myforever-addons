@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MyForeverManager</AssemblyName>
     <RootNamespace>MyForeverManager.Desktop</RootNamespace>
-    <Version>0.7.0</Version>
-    <InformationalVersion>0.7.0</InformationalVersion>
+    <Version>0.8.0</Version>
+    <InformationalVersion>0.8.0</InformationalVersion>
     <Product>我的无限插件管理器</Product>
     <Company>Hyder</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>

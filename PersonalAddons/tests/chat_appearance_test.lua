@@ -101,7 +101,7 @@ local f=NS.OpenAppearanceSettings()
 local ui=NS.appearanceUI
 check(f==ui.frame and f:IsShown(),"settings window opens")
 equal(f.level,27,"settings above conversation child frames")
-equal(f.strata,"DIALOG","native picker compatible strata")
+equal(f.strata,"LOW","settings share the chat window layer (default low), never above the native picker")
 equal(f.mouse,true,"settings intercept mouse")
 equal(f.color[4],0.94,"settings stay readable at low chat alpha")
 equal(registered,1,"surface registered for later theme changes")

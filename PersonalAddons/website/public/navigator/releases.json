@@ -1,8 +1,40 @@
 {
   "schema_version": 1,
   "name": "MyForeverNavigator",
-  "latest": "0.9.0",
+  "latest": "0.9.1",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverNavigator",
+      "display_name": "我的无限 · 世界向导",
+      "homepage": "https://afabiaoge.xyz/navigator/",
+      "installation": "完整退出游戏，将 MyForeverNavigator 文件夹放入 _forever_/Interface/AddOns/，保留 WTF，然后重新启动游戏。",
+      "automatic_install": false,
+      "version": "0.9.1",
+      "channel": "trial",
+      "published_at": "2026-12-07",
+      "compatibility": {
+        "product": "国服魔兽世界：无限",
+        "client": "1.60.1",
+        "interface": 16001
+      },
+      "changes": [
+        "界面层级：窗口默认放在「低」层级，不再挡住背包、角色面板、动作条和系统菜单；输入 /myui layer 可在 低 / 中 / 高 之间切换，弹出菜单跟随所属窗口。主窗口、任务页与区域导航小地图均跟随该设置。",
+        "修复主界面构建函数超过 Lua 5.1 的 60 个上值上限、进入游戏报错的问题。"
+      ],
+      "validation": [
+        "117 个 MyForever Lua 文件按 Lua 5.1 编译全部通过，97 套离线模拟测试中 96 套通过（唯一未过的是本机未安装的第三方 Details 插件测试，与本插件无关）；作者本机进游戏 /reload 加载无报错。",
+        "脱机模拟测试 + Lua 5.1 编译通过，本机游戏已加载无报错，功能未逐项实测；模拟测试不等同游戏实测。",
+        "层级切换下区域导航小地图与大地图、背包的叠放效果尚待进游戏验收。"
+      ],
+      "package_note": "插件源码（含 ZoneMap.lua）、离线任务与副本入口资料、说明；无 WTF、SavedVariables、个人配置或日志。",
+      "download": {
+        "url": "https://afabiaoge.xyz/downloads/MyForeverNavigator-0.9.1-Trial.zip",
+        "filename": "MyForeverNavigator-0.9.1-Trial.zip",
+        "size_bytes": 673893,
+        "sha256": "e5729535f1f18975da08a67577acc7dcb9de22332b88d59425b9d2aab0c120ba"
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverNavigator",

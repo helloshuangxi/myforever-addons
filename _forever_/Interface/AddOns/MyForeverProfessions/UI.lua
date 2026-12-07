@@ -1,4 +1,18 @@
 local _, ns = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "professions", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -836,7 +850,7 @@ local function createCollapsedIcon()
     local icon = CreateFrame("Button", "MyForeverProfessionsCollapsedIcon", UIParent, "BackdropTemplate")
     icon:SetSize(42, 42)
     icon:SetScale(1)
-    icon:SetFrameStrata("MEDIUM")
+    applyLayer(icon)
     icon:SetClampedToScreen(true)
     icon:SetMovable(true)
     icon:EnableMouse(true)
@@ -932,7 +946,7 @@ function ns.CreateUI()
     panel:EnableMouse(true)
     panel:EnableMouseWheel(true)
     panel:SetScript("OnMouseWheel", wheel)
-    panel:SetFrameStrata("MEDIUM")
+    applyLayer(panel, { toplevel = true })
     Style.Panel(panel, "window")
     panel.title = text(panel, 176, "GameFontNormal")
     panel.title:SetPoint("TOPLEFT", 13, -13)
@@ -982,6 +996,8 @@ function ns.CreateUI()
     drag:SetScript("OnHide", hideOwnedTooltip)
     local refresh = button(panel, "刷新", 39, function() if ns.Refresh then ns.Refresh(true) end end)
     refresh:SetPoint("TOPRIGHT", -84, -7)
+    local MFS = rawget(_G, "MyForeverStyle")
+    if type(MFS) == "table" and MFS.AddLayerButton then panel.layerButton = MFS.AddLayerButton(panel, "professions", refresh, -5) end
     auxiliary(refresh, "刷新专业数据", "重新读取本角色专业；已学配方需打开原生专业窗口更新。")
     lockButton = button(panel, "锁定", 39, function()
         finishTitleDrag()

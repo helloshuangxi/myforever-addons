@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 local H = {}
 NS.EnemyTargetHover = H
 H.WIDTH,H.HEIGHT,H.GAP=76,26,1
@@ -355,8 +369,7 @@ function H.Create(row)
     -- ordinary Lua visibility in combat; the protected button has a driver.
     local shield=CreateFrame("Frame",nil,UIParent)
     shield:SetAllPoints(button)
-    shield:SetFrameStrata(NS.Read(row.GetFrameStrata,row) or "MEDIUM")
-    shield:SetFrameLevel(row:GetFrameLevel()+5)
+    applyLayer(shield,{follow=row,raise=5})
     shield:EnableMouse(true)
     if NS.Read(shield.IsProtected,shield)==true then error("Enemy target shield must remain unprotected") end
     shield:SetScript("OnEnter",function()

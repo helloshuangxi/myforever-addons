@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -691,8 +705,7 @@ local function inputShield(row)
     -- button. Anchors and frame level are set once, outside combat lockdown.
     local shield = CreateFrame("Frame", nil, UIParent)
     shield:SetAllPoints(row)
-    shield:SetFrameStrata("MEDIUM")
-    shield:SetFrameLevel(row:GetFrameLevel() + 8)
+    applyLayer(shield, { follow = row, raise = 8 })
     shield:EnableMouse(true)
     shield:SetScript("OnEnter", function()
         NS.HoveredTile=nil
@@ -1018,7 +1031,7 @@ end
 local function createMarkMenu()
     local menu = CreateFrame("Frame", "MyForeverTargetsMarkMenu", UIParent, "SecureHandlerBaseTemplate,BackdropTemplate")
     menu:SetSize(292,96)
-    menu:SetFrameStrata("DIALOG")
+    applyLayer(menu, { level = 60 })
     menu:SetClampedToScreen(true)
     background(menu, {0.045,0.055,0.075,0.99}, {0.7,0.59,0.33,1})
     menu.title = text(menu,12)
@@ -1079,8 +1092,7 @@ local function createMarkMenu()
     menu.shield=CreateFrame("Frame",nil,UIParent)
     menu.shield:SetPoint("TOPLEFT",menu,"TOPLEFT",5,-29)
     menu.shield:SetPoint("BOTTOMRIGHT",menu,"BOTTOMRIGHT",-5,5)
-    menu.shield:SetFrameStrata("DIALOG")
-    menu.shield:SetFrameLevel(menu:GetFrameLevel()+10)
+    applyLayer(menu.shield,{follow=menu,raise=10})
     menu.shield:EnableMouse(true)
     menu.shield:HookScript("OnEnter",function(self) observeShield(self,nil,"mark_menu") end)
     menu.shield:HookScript("OnMouseUp",function(self,button) observeShield(self,nil,"mark_menu",button) end)
@@ -1477,7 +1489,7 @@ end
 
 local function makePanel(side,menu)
     local p=CreateFrame("Frame","MyForeverTargets" .. side .. "Panel",UIParent,"BackdropTemplate")
-    p:SetFrameStrata("MEDIUM")
+    applyLayer(p)
     p:SetSize(WIDTH,GRID_TOP+cellHeight(side)*4+GAP*3+PAD)
     p:SetClampedToScreen(true)
     p:SetMovable(true)
@@ -1489,7 +1501,7 @@ local function makePanel(side,menu)
     -- Move only an unprotected outline during the gesture. If combat starts
     -- midway, cancelling this proxy never moves/stops a protected unit frame.
     local proxy=CreateFrame("Frame",nil,UIParent,"BackdropTemplate")
-    proxy:SetFrameStrata("DIALOG")
+    applyLayer(proxy,{above=p,raise=40})
     proxy:SetMovable(true)
     proxy:SetClampedToScreen(true)
     proxy:EnableMouse(false)
@@ -1916,6 +1928,17 @@ local function renderRestrictedEnemy(row,entry,display,index,visible)
     return row.restrictedRendered,nameError
 end
 
+local function groupRangeToken(unit)
+    return NS.ValidToken(unit) and (unit:match("^party%d$")~=nil or unit:match("^raid%d+$")~=nil)
+end
+
+local function sinkRangeAlpha(row,secret)
+    if type(row.SetAlphaFromBoolean)~="function" then return false end
+    local ok=pcall(row.SetAlphaFromBoolean,row,secret,1,.48)
+    if ok then row.outOfRange=nil end
+    return ok
+end
+
 local function applyRangeFade(row,unit,data)
     if row.side~="friendly" then return end
     if not data or (NS.DB and NS.DB.rangeFade==false) or data.dead or data.offline
@@ -1924,8 +1947,34 @@ local function applyRangeFade(row,unit,data)
         row.outOfRange=false
         return
     end
+    -- Not loaded by the client (far away, other subzone/phase): certainly out of range.
+    local visible=NS.Read(UnitIsVisible,unit)
+    if NS.Public(visible) and visible==false then
+        row:SetAlpha(.48)
+        row.outOfRange=true
+        return
+    end
+    -- Authoritative "can I cast on it": a known 40-yard friendly spell.
+    if NS.SpellRangeCheck then
+        local inSpell,checked=NS.SpellRangeCheck(unit)
+        if checked==true then
+            if NS.Public(inSpell) and type(inSpell)=="boolean" then
+                row:SetAlpha(inSpell and 1 or .48)
+                row.outOfRange=not inSpell
+                return
+            elseif not NS.Public(inSpell) and sinkRangeAlpha(row,inSpell) then
+                return
+            end
+        end
+    end
     if type(UnitInRange)=="function" then
         local ok,inRange,checked=pcall(UnitInRange,unit)
+        -- PvP/instance clients may hide even the "checked" flag; for group slots
+        -- the client always measures, so the secret answer can still be sunk.
+        if ok and not NS.Public(checked) and groupRangeToken(unit) and not NS.Public(inRange)
+            and sinkRangeAlpha(row,inRange) then
+            return
+        end
         if ok and NS.Public(checked) and checked==true then
             if NS.Public(inRange) and type(inRange)=="boolean" then
                 row:SetAlpha(inRange and 1 or .48)

@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "targets", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Each prepared native macro is executed by a real click. A matched focus may
 -- share that click with one restoration action; no macro cycles multiple mobs.
 -- Ordinary Lua only prepares the next click and verifies public identities.
@@ -195,7 +209,7 @@ local function build()
     local b=CreateFrame("Button","MyForeverFocusCycleStep",UIParent,"SecureActionButtonTemplate,SecureHandlerStateTemplate,BackdropTemplate")
     F.button=b
     b:SetSize(270,68);b:SetPoint("CENTER",UIParent,"CENTER",0,180)
-    b:SetFrameStrata("DIALOG");b:EnableMouse(true);b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    applyLayer(b,{level=60});b:EnableMouse(true);b:RegisterForClicks("LeftButtonUp","RightButtonUp")
     b:SetAttribute("useOnKeyDown",false)
     b:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=12})
     b:SetBackdropColor(.05,.10,.16,.96);b:SetBackdropBorderColor(.85,.7,.2,1)

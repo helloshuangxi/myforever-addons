@@ -1,4 +1,18 @@
 local addonName, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "chat", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 local ui
 local license = [[MIT License
 
@@ -54,7 +68,7 @@ local function build()
     local frame = CreateFrame("Frame", "MyForeverChatAboutFrame", UIParent, Style and "BackdropTemplate" or "BasicFrameTemplateWithInset")
     frame:SetSize(560, 600)
     frame:SetPoint("CENTER")
-    frame:SetFrameStrata("DIALOG")
+    applyLayer(frame, { toplevel = true })
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)

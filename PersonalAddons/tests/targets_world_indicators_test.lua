@@ -224,6 +224,40 @@ NS.SetHoverUnit("raid1","friendly")
 eq(NS.HoverIndicator:IsShown(),true,"raid self-slot resolves personal player nameplate when shown")
 eq(NS.HoverIndicator.point[2],selfPlate,"raid self hover anchors to personal nameplate")
 NS.HideHover()
+
+-- Group plate labelled with the group token (or only on its UnitFrame):
+-- the nameplateN path rejects it; the GUID-checked plate-list scan accepts it.
+local groupPlate=frame("Frame","NativeGroupPlate",UIParent)
+groupPlate.native=true;groupPlate.unitToken="party2"
+units.party2={guid="Player-party2"}
+local plateList={groupPlate}
+C_NamePlate.GetNamePlates=function() return plateList end
+NS.SetHoverUnit("party2","friendly")
+eq(NS.HoverIndicator:IsShown(),true,"group-token plate found through the native plate list")
+eq(NS.HoverIndicator.point[2],groupPlate,"chevron anchors to the group member's plate")
+eq(NS.HoverLastReason,"shown","last result recorded")
+groupPlate.unitToken=nil;groupPlate.UnitFrame={unit="party2"}
+NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),true,"UnitFrame.unit declaration also resolves")
+groupPlate.UnitFrame={unit="party3"};units.party3={guid="Player-other"}
+NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),false,"a plate declaring another person is never used")
+eq(NS.HoverLastReason,"no_plate","missing plate reason recorded")
+groupPlate.UnitFrame={unit=secret}
+NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),false,"secret declaration fails closed")
+groupPlate.UnitFrame={unit="party2"};groupPlate.forbidden=true
+NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),false,"forbidden plate is not used")
+groupPlate.forbidden=false;NS.UpdateHover()
+eq(NS.HoverIndicator:IsShown(),true,"usable again")
+local report=NS.HoverCheck()
+yes(type(report)=="table" and #report>=4,"arrowcheck report produced")
+local joined=table.concat(report,"\n")
+yes(joined:find("party2",1,true),"report names the hovered unit")
+yes(joined:find("找到",1,true),"report shows the lookup result")
+NS.HideHover()
+C_NamePlate.GetNamePlates=nil
 eq(nativeWrites,0,"party/raid hover checks never mutate native plates")
 eq(forbiddenActions,0,"party/raid hover checks never perform protected actions")
 print("Targets world-indicator simulated checks: "..checks.."; actual pixels and native world anchors remain in-game checks")

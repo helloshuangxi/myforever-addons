@@ -1,4 +1,18 @@
 local _, NS = ...
+-- 界面层级：跟随「我的无限」的层级设置（默认低，不挡背包和系统菜单）。
+local function applyLayer(frame, opts)
+    local Style = rawget(_G, "MyForeverStyle")
+    if type(Style) == "table" and Style.ApplyLayer then return Style.ApplyLayer(frame, "navigator", opts) end
+    local owner = type(opts) == "table" and (opts.above or opts.follow) or nil
+    if frame and frame.SetFrameStrata then
+        frame:SetFrameStrata(owner and owner.GetFrameStrata and owner:GetFrameStrata() or "LOW")
+    end
+    if frame and frame.SetFrameLevel and type(opts) == "table" then
+        if owner and owner.GetFrameLevel then frame:SetFrameLevel((owner:GetFrameLevel() or 0) + (opts.raise or 10))
+        elseif opts.level then frame:SetFrameLevel(opts.level) end
+    end
+    return frame
+end
 -- Shared layout hooks (grid while dragging, snap on release, /myui tags).
 local function mfLayout(name, ...)
     local S = rawget(_G, "MyForeverStyle")
@@ -276,7 +290,7 @@ end
 local function createPopup()
     if ui or type(CreateFrame)~="function" or not UIParent then return end
     local frame=CreateFrame("Frame","MyForeverNavigatorQuestTargets",UIParent,"BackdropTemplate")
-    frame:SetSize(560,540);frame:SetPoint("CENTER");frame:SetFrameStrata("DIALOG")
+    frame:SetSize(560,540);frame:SetPoint("CENTER");applyLayer(frame,{level=60,toplevel=true})
     frame:SetClampedToScreen(true);frame:SetMovable(true);frame:EnableMouse(true);backdrop(frame,colors.surface)
     -- 星辉 window treatment (corners, motion, sounds) and console hints.
     if Style.Panel then Style.Panel(frame,"popup") end

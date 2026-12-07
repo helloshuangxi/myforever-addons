@@ -1,8 +1,97 @@
 {
   "schema_version": 1,
   "name": "MyForeverManager",
-  "latest": "0.7.0",
+  "latest": "0.8.0",
   "releases": [
+    {
+      "schema_version": 1,
+      "name": "MyForeverManager",
+      "display_name": "我的无限 · 插件管理器",
+      "homepage": "https://afabiaoge.xyz/manager/",
+      "version": "0.8.0",
+      "channel": "trial",
+      "published_at": "2026-12-07",
+      "changes": [
+        "新增一键输出（MyForeverOneKey）的下载与更新，读取官网 /onekey/ 的独立版本接口；现在五个插件可分别勾选管理。",
+        "已在用的客户端保留原有目录与勾选，新插件不会被自动勾上；需要时在「设置」里勾选。",
+        "沿用下载大小、SHA-256、TOC 版本核验、游戏中暂缓安装与更新前备份/恢复，只处理选中的插件目录，不改动 WTF。"
+      ],
+      "validation": [
+        "Release 构建（-warnaserror）0 警告 0 错误；62 项插件安装/更新/备份恢复回归（含新增的一键输出，使用本地官网元数据与隔离目录）与 18 项客户端自身更新回归全部通过。",
+        "Apple Silicon、Intel Mac 两个 DMG 与 Windows x64 安装程序及三平台自身更新包由 Mac 交叉构建并经 check_installers 校验；Windows 与 Intel Mac 未做真机安装、卸载或重启更新，本版也未在 Apple Silicon 本机安装实测界面。",
+        "Mac 为本地临时签名，未做 Apple Developer ID 签名与公证；Windows 未做 Authenticode 签名。已安装 0.5.0 及以上安装版的客户端可通过官网自身更新源检测并升级至 0.8.0。"
+      ],
+      "requirements": {
+        "win-x64": "Windows 10 / 11 64 位",
+        "osx-arm64": "macOS 14 或更新版本 · Apple silicon",
+        "osx-x64": "macOS 14 或更新版本 · Intel"
+      },
+      "downloads": [
+        {
+          "platform": "osx-arm64",
+          "format": "dmg",
+          "filename": "MyForeverManager-0.8.0-Trial-osx-arm64.dmg",
+          "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.8.0-Trial-osx-arm64.dmg",
+          "size_bytes": 50064743,
+          "sha256": "a81e339e4e80fbac17fe5038b50ea76587df97c05adf496abf4ff6068ffdd39b"
+        },
+        {
+          "platform": "win-x64",
+          "format": "setup",
+          "filename": "MyForeverManager-0.8.0-Trial-win-x64-Setup.exe",
+          "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.8.0-Trial-win-x64-Setup.exe",
+          "size_bytes": 53865633,
+          "sha256": "5f3b08ac549cdbbe1ff3120a44c302ad0d3b6870dcb174b1ecbb257849f80386"
+        },
+        {
+          "platform": "osx-x64",
+          "format": "dmg",
+          "filename": "MyForeverManager-0.8.0-Trial-osx-x64.dmg",
+          "url": "https://afabiaoge.xyz/manager/downloads/MyForeverManager-0.8.0-Trial-osx-x64.dmg",
+          "size_bytes": 52306845,
+          "sha256": "9d7cec83969cdee928f576a46a9bea590a20841050101c3adb70c53d310ee692"
+        }
+      ],
+      "source": {
+        "repository": "https://github.com/helloshuangxi/myforever-addons",
+        "commit": "03b2950a2c6ddc694fe31398d9a15c1ed8d9a5c1"
+      },
+      "self_update": {
+        "package_id": "MyForeverManagerApp",
+        "feeds": [
+          {
+            "platform": "osx-arm64",
+            "feed_url": "https://afabiaoge.xyz/manager/updates/osx-arm64/releases.osx-arm64.json",
+            "package": {
+              "filename": "MyForeverManagerApp-0.8.0-osx-arm64-full.nupkg",
+              "url": "https://afabiaoge.xyz/manager/updates/osx-arm64/MyForeverManagerApp-0.8.0-osx-arm64-full.nupkg",
+              "size_bytes": 45592958,
+              "sha256": "ddd22d26c77a445145d090c34830b745314a32d6c9c50acd2d3eee56099cbf79"
+            }
+          },
+          {
+            "platform": "win-x64",
+            "feed_url": "https://afabiaoge.xyz/manager/updates/win-x64/releases.win-x64.json",
+            "package": {
+              "filename": "MyForeverManagerApp-0.8.0-win-x64-full.nupkg",
+              "url": "https://afabiaoge.xyz/manager/updates/win-x64/MyForeverManagerApp-0.8.0-win-x64-full.nupkg",
+              "size_bytes": 46313121,
+              "sha256": "a8c01aeb7c0bc7ea1923862c928fa8285158bc7bf172466c32155b5804ac938b"
+            }
+          },
+          {
+            "platform": "osx-x64",
+            "feed_url": "https://afabiaoge.xyz/manager/updates/osx-x64/releases.osx-x64.json",
+            "package": {
+              "filename": "MyForeverManagerApp-0.8.0-osx-x64-full.nupkg",
+              "url": "https://afabiaoge.xyz/manager/updates/osx-x64/MyForeverManagerApp-0.8.0-osx-x64-full.nupkg",
+              "size_bytes": 48225603,
+              "sha256": "1e506d45c6648c1ff0d9b9dc6171b15375c165811387e937a40d34392c39e41e"
+            }
+          }
+        ]
+      }
+    },
     {
       "schema_version": 1,
       "name": "MyForeverManager",

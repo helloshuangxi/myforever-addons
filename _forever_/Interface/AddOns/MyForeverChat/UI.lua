@@ -541,6 +541,15 @@ local function sendFrom(id,editor,fullWindow)
         composerStatus(id,"此会话已不可用，请重新选择；未发送消息。")
         return
     end
+    local typed=editor:GetText()
+    if NS.IsSlashCommand and NS.IsSlashCommand(typed) then
+        -- Slash commands go to the game's own parser, never to this chat.
+        local revision=observeDraft(id)
+        local ok,feedback=NS.RunSlashCommand(typed)
+        if ok then clearConfirmedDraft(id,typed,revision,conv) end
+        updateComposer(); composerStatus(id,feedback,ok)
+        return
+    end
     if conv.kind=="channel" and conv.channelCommunity then
         updateComposer(); composerStatus(id,"这是旧群频道记录；请展开并复制草稿到对应群聊发送。")
         return
@@ -825,6 +834,10 @@ local function openContact(kind,target,profile)
 end
 function NS.OpenPlayerChat(name) return openContact("whisper",name) end
 function NS.OpenBattleNetChat(battleTag) return openContact("bnet",battleTag) end
+function NS.ShowCommandFeedback(note,ok)
+    if panel and panel:IsShown() then status(note,ok)
+    elseif not ok and note then print(note) end
+end
 function NS.RunAction(token)
     local ok,note=NS.PerformAction(token)
     if panel and panel:IsShown() then status(note,ok)
@@ -845,6 +858,7 @@ function NS.ShowActions()
         button(menu,"×",24,22,function() menu:Hide() end):SetPoint("TOPRIGHT",-4,-4)
         menu.search=field(menu,342,28); menu.search:SetPoint("TOPLEFT",12,-30)
         menu.search:SetMaxLetters(36)
+        menu.search:SetScript("OnEnterPressed",function(self) NS.ConsumeSlashInput(self) end)
         local hint=text(menu,11,C.muted); hint:SetPoint("LEFT",menu.search,"LEFT",8,0); hint:SetText("搜索动作，例如 跳舞")
         local page,perPage=1,12
         local pageLabel=text(menu,11,C.muted); pageLabel:SetPoint("BOTTOM",0,15)
@@ -1882,6 +1896,19 @@ function NS.CloseTopWindow()
     if panel and panel:IsShown() then panel:Hide(); return true end
     return false
 end
+-- Say/yell popups open a private chat with the speaker, not the nearby thread.
+function NS.OpenSpeakerWhisper(item)
+    local message=item and item.message
+    if not panel or type(message)~="table" or message.outgoing then return false end
+    local author=message.author
+    if not public(author) or type(author)~="string" or author=="" then return false end
+    local conv=NS.OpenWhisper(author,message.profile)
+    if not conv then return false end
+    notifications:Dismiss(item)
+    if NS.OpenQuickReply(conv.id) then return true end
+    NS.CloseQuickReply(); select(conv.id); panel:Show(); render()
+    return true
+end
 function NS.OpenQuickReply(id)
     if not panel or not quickReply or not canQuickReplyId(id) then return false end
     local conv=NS.db.conversations[id]
@@ -1930,6 +1957,7 @@ local function showToastTooltip(widget)
     local details=senderDetails(message)
     local conv=NS.db and NS.db.conversations[widget.item.conversationId]
     local actionHint=isPerson(conv) and "\nCtrl+X 私聊回复 · 滚轮翻看 · 右键关闭"
+        or conv and conv.kind=="say" and not message.outgoing and "\n左键私聊发言者 · 滚轮翻看 · 右键关闭"
         or conv and conv.kind=="group" and "\n左键或 Ctrl+P 小队回复 · 滚轮翻看 · 右键关闭"
         or conv and conv.kind=="guild" and "\n左键或 Ctrl+Q 公会回复 · 滚轮翻看 · 右键关闭"
         or conv and conv.kind=="raid" and "\n左键或 Ctrl+T 团队回复 · 滚轮翻看 · 右键关闭"
@@ -1963,6 +1991,8 @@ local function makeToast()
         local item=self.item
         if not item then return end
         if mouseButton=="RightButton" then notifications:Dismiss(item); return end
+        local conv=NS.db.conversations[item.conversationId]
+        if conv and conv.kind=="say" and NS.OpenSpeakerWhisper(item) then return end
         if canQuickReplyId(item.conversationId) then
             NS.OpenQuickReply(item.conversationId)
         elseif NS.db.conversations[item.conversationId] then
@@ -2204,7 +2234,10 @@ function NS.BuildUI()
     contactBackground:SetPoint("TOPLEFT",10,-72); contactBackground:SetSize(112,30)
     panel.contact=field(contactBackground,112,30); panel.contact:SetPoint("TOPLEFT"); panel.contact:SetMaxLetters(100)
     panel.contact.focusSurface=contactBackground
-    panel.contact:SetScript("OnEnterPressed",function(self) NS.OpenPlayerChat(self:GetText()) end)
+    panel.contact:SetScript("OnEnterPressed",function(self)
+        if NS.ConsumeSlashInput(self) then return end
+        NS.OpenPlayerChat(self:GetText())
+    end)
     panel.target=button(side,"目标",46,30,NS.OpenTargetWhisper)
     panel.target:SetPoint("TOPLEFT",128,-72)
     local newContact=button(side,"+",28,30,function() NS.OpenPlayerChat(panel.contact:GetText()) end,C.green)
@@ -2213,6 +2246,7 @@ function NS.BuildUI()
     searchBackground:SetPoint("TOPLEFT",10,-111); searchBackground:SetSize(198,28)
     panel.search=field(searchBackground,198,28); panel.search:SetPoint("TOPLEFT"); panel.search:SetMaxLetters(60)
     panel.search.focusSurface=searchBackground
+    panel.search:SetScript("OnEnterPressed",function(self) NS.ConsumeSlashInput(self) end)
     panel.searchHint=text(searchBackground,11,C.muted); panel.searchHint:SetPoint("LEFT",8,0); panel.searchHint:SetText("搜索")
     panel.search:SetScript("OnTextChanged",function(self)
         panel.searchHint:SetShown(self:GetText()=="")

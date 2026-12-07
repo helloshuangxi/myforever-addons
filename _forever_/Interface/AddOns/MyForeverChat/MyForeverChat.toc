@@ -2,7 +2,7 @@
 ## Title: 我的微信式聊天 |cff70d6aaMyForever Chat|r
 ## Notes: 会话、角色社区群聊、战网历史、自定义表情包与物品链接。/wx 打开。
 ## Author: Hyder
-## Version: 0.10.13
+## Version: 0.10.14
 ## X-License: MIT
 ## SavedVariablesPerCharacter: MyForeverChatDB
 ## SavedVariables: MyForeverChatAccountDB, MyForeverStyleDB
@@ -14,6 +14,7 @@ Communities.lua
 Profiles.lua
 Emotes.lua
 Actions.lua
+Commands.lua
 NativeClicks.lua
 ItemLinks.lua
 Notifications.lua

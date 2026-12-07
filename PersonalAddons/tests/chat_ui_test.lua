@@ -239,6 +239,7 @@ assert(loadfile(base.."Communities.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."Profiles.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."Emotes.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."Actions.lua"))("MyForeverChat",NS)
+assert(loadfile(base.."Commands.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."NativeClicks.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."ItemLinks.lua"))("MyForeverChat",NS)
 assert(loadfile(base.."Notifications.lua"))("MyForeverChat",NS)
@@ -346,8 +347,39 @@ check(#sent==4 and panel.editor:GetText()=="","external selection mismatch is re
 NS.OpenWhisper("另一位-家族"); ui.render()
 panel.editor:SetText(string.rep("中",86)); ui.send()
 check(#sent==4 and not panel.send.enabled,"overlimit CJK rejected without silent truncation")
-panel.editor:SetText("/g 不应作为指令"); ui.send()
-check(#sent==4,"slash command cannot be accidentally executed or sent")
+-- Slash commands typed into any chat input are handed to the game's parser.
+do
+    local executed={}
+    nativeChatBox.SetText=function(self,v) self.text=v end
+    nativeChatBox.GetText=function(self) return self.text end
+    nativeChatBox.SendText=function(self,addHistory) executed[#executed+1]={text=self.text,history=addHistory}; self.text="" end
+    ChatFrameUtil.ChooseBoxForSend=function() return nativeChatBox end
+    SLASH_CAST1="/cast"; SLASH_CAST2="/施放"
+    local conv=NS.GetSelected()
+    panel.editor:SetText("/roll 100"); conv.draft="/roll 100"; ui.send()
+    check(#sent==4 and #executed==1 and executed[1].text=="/roll 100" and executed[1].history==1,
+        "main editor hands /roll to the game's chat parser instead of sending chat")
+    check(panel.editor:GetText()=="" and conv.draft=="","executed slash command clears the main editor draft")
+    panel.editor:SetText("  /G 公会喊一声 "); conv.draft="  /G 公会喊一声 "; ui.send()
+    check(#sent==4 and executed[2].text=="/G 公会喊一声","chat-type commands such as /g also go to the game parser, trimmed")
+    panel.editor:SetText("/施放 治疗术"); conv.draft="/施放 治疗术"; ui.send()
+    check(#executed==2 and panel.editor:GetText()=="","protected commands are never executed by addon code")
+    expire()
+    check(nativeChatBox.text=="/施放 治疗术" and nativeChatBox.focused,
+        "protected commands (localized alias included) are placed in the stock chat box for Enter")
+    nativeChatBox.text=""; ChatFrameUtil.DeactivateChat(nativeChatBox)
+    panel.contact:SetText("/reload"); panel.contact.scripts.OnEnterPressed(panel.contact)
+    check(executed[3] and executed[3].text=="/reload" and panel.contact:GetText()=="",
+        "new-whisper name box runs slash commands instead of treating them as a name")
+    panel.search:SetText("/dance"); panel.search.scripts.OnEnterPressed(panel.search)
+    check(executed[4] and executed[4].text=="/dance" and panel.search:GetText()=="","search box runs slash commands on Enter")
+    panel.search:SetText("小王"); panel.search.scripts.OnEnterPressed(panel.search)
+    check(#executed==4 and panel.search:GetText()=="小王","ordinary search text is untouched by Enter")
+    panel.editor:SetText("/ 不是指令"); conv.draft="/ 不是指令"; ui.send()
+    check(#executed==4 and #sent==4,"a lone slash is not a command and still is not sent as chat")
+    panel.editor:SetText(""); conv.draft=""
+    ChatFrameUtil.ChooseBoxForSend=nil; SLASH_CAST1=nil; SLASH_CAST2=nil
+end
 panel.editor:SetText("发送失败")
 local sender=C_ChatInfo.SendChatMessage
 C_ChatInfo.SendChatMessage=function() error("blocked") end
@@ -2064,12 +2096,15 @@ do
     for _,t in ipairs(ui.toasts) do if t:IsShown() and t.conversationId=="say" then sayToast=t; break end end
     check(sayToast~=nil,"say/yell still produces its notification bubble")
     sayToast.scripts.OnEnter(sayToast)
-    check(GameTooltip:GetText():find("左键查看",1,true) and not GameTooltip:GetText():find("Ctrl+X",1,true),
-        "say/yell bubble tooltip advertises left-click view rather than Ctrl+X quick reply")
+    check(GameTooltip:GetText():find("左键私聊发言者",1,true) and not GameTooltip:GetText():find("Ctrl+X",1,true),
+        "say/yell bubble tooltip advertises a private chat with the speaker")
     sayToast.scripts.OnLeave(sayToast)
+    local speaker=sayToast.item.message.author
     sayToast.scripts.OnClick(sayToast,"LeftButton"); ui.render()
-    check(panel:IsShown() and not q:IsShown() and NS.GetSelected().id=="say",
-        "clicking say/yell bubble opens main window to nearby instead of quick reply")
+    local opened=NS.GetSelected()
+    check(opened.kind=="whisper" and opened.target==speaker and q:IsShown() and q.conversationId==opened.id,
+        "clicking a say/yell bubble opens a private chat with that speaker, not a nearby reply")
+    q:Hide(); NS.DeleteConversation(opened.id,true); NS.Select("say")
     NS.MinimizeUI(); NS.ClearNotifications()
 
     -- When guild, whisper, say, yell and channel arrive, Ctrl+X opens ONLY private whisper; Ctrl+Q opens guild.

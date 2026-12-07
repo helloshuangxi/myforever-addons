@@ -3,12 +3,12 @@
   "channel": "trial",
   "published_at": "2026-12-07",
   "changes": [
-    "新增一键输出（MyForeverOneKey）与滚轮圣印（MyForeverSealWheel）的下载与更新，读取官网 /onekey/、/sealwheel/ 各自的版本接口；现在六个插件可分别勾选管理。",
+    "新增一键输出（MyForeverOneKey）的下载与更新，读取官网 /onekey/ 的独立版本接口；现在五个插件可分别勾选管理。",
     "已在用的客户端保留原有目录与勾选，新插件不会被自动勾上；需要时在「设置」里勾选。",
     "沿用下载大小、SHA-256、TOC 版本核验、游戏中暂缓安装与更新前备份/恢复，只处理选中的插件目录，不改动 WTF。"
   ],
   "validation": [
-    "Release 构建（-warnaserror）0 警告 0 错误；62 项插件安装/更新/备份恢复回归（含新增两项插件，使用本地官网元数据与隔离目录）与 18 项客户端自身更新回归全部通过。",
+    "Release 构建（-warnaserror）0 警告 0 错误；62 项插件安装/更新/备份恢复回归（含新增的一键输出，使用本地官网元数据与隔离目录）与 18 项客户端自身更新回归全部通过。",
     "Apple Silicon、Intel Mac 两个 DMG 与 Windows x64 安装程序及三平台自身更新包由 Mac 交叉构建并经 check_installers 校验；Windows 与 Intel Mac 未做真机安装、卸载或重启更新，本版也未在 Apple Silicon 本机安装实测界面。",
     "Mac 为本地临时签名，未做 Apple Developer ID 签名与公证；Windows 未做 Authenticode 签名。已安装 0.5.0 及以上安装版的客户端可通过官网自身更新源检测并升级至 0.8.0。"
   ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize a separately published add-on (onekey / sealwheel) without changing the others.
+"""Synchronize a separately published add-on (onekey) without changing the others.
 
 --dry-run does not write or connect. --publish explicitly verifies and deploys.
 """
@@ -20,7 +20,6 @@ from sync_release import ROOT, CHANNELS, apply, json_bytes, marked, nonempty_str
 
 ADDONS = {
     'onekey': ('MyForeverOneKey', '我的无限 · 一键输出'),
-    'sealwheel': ('MyForeverSealWheel', '我的无限 · 滚轮圣印'),
 }
 SLUG = ADDON = HOMEPAGE = IDENTITY = None
 

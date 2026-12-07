@@ -17,7 +17,7 @@ packages={}
 if (public/'theme.css').is_file():
  paths += ['theme.css']
 paths += ['assets/'+p.name for p in sorted((public/'assets').glob('ui-20261114-*.png'))]
-for folder in [public, *[public/name for name in ('professions','navigator','targets','onekey','sealwheel') if (public/name/'latest.json').exists()]]:
+for folder in [public, *[public/name for name in ('professions','navigator','targets','onekey') if (public/name/'latest.json').exists()]]:
  catalog=json.loads((folder/'releases.json').read_text())
  for entry in catalog['releases']:
   if entry.get('download'):
@@ -30,7 +30,7 @@ if (public/'navigator/latest.json').exists():
  paths += ['navigator/','navigator/latest.json','navigator/releases.json','navigator/style.css']
 if (public/'targets/latest.json').exists():
  paths += ['targets/','targets/latest.json','targets/releases.json','targets/style.css']
-for slug in ('onekey','sealwheel'):
+for slug in ('onekey',):
  if (public/slug/'latest.json').exists():
   paths += [slug+'/',slug+'/latest.json',slug+'/releases.json']
 
@@ -63,7 +63,7 @@ def fetch(path):
   local=public/(path or 'index.html')
   if local.is_dir():local=local/'index.html'
   assert body==local.read_bytes(),f'Body mismatch: {path}'
-  if path in ('','chat/','professions/','navigator/','targets/','onekey/','sealwheel/','manager/') or Path(path).suffix.lower() in {'.css','.js','.json','.xml'}:
+  if path in ('','chat/','professions/','navigator/','targets/','onekey/','manager/') or Path(path).suffix.lower() in {'.css','.js','.json','.xml'}:
    assert 'no-cache' in d['cache_control'],f'Mutable page/assets must revalidate: {path}'
   suffix=Path(path).suffix.lower()
   if suffix in {'.jpg','.jpeg'}:assert body.startswith(b'\xff\xd8') and 'image/jpeg' in d['content_type']

@@ -1,6 +1,6 @@
 """Build an immutable, allowlisted trial ZIP for add-ons without their own packager.
 
-Usage: python3 tools/package_addon.py MyForeverOneKey [MyForeverSealWheel ...]
+Usage: python3 tools/package_addon.py MyForeverOneKey [MyForeverCoach ...]
 
 Only the TOC, the Lua files the TOC lists, allowlisted assets, a public README,
 the MIT licence and the batch validation scope are packaged. Never WTF,
@@ -46,9 +46,6 @@ README = {
         "按键用临时覆盖绑定交给插件的安全按钮执行宏，不改写你保存的按键设置；宏只在脱战时重写，不自动移动角色。",
         "命令：/ok 打开设置；/ok diag 查看天赋识别；/ok plan 查看各条链；/ok macro 查看宏正文。",
         "反馈时请附职业、天赋、等级与 /ok plan、/ok macro 的输出截图。"]),
-    "MyForeverSealWheel": ("滚轮圣印", [
-        "圣骑士专用：按住设定的快捷键再滚动鼠标滚轮，在已学会的圣印之间切换并施放（修饰键模式每滚一格施放；普通键/侧键模式松开时施放所选圣印），支持战斗中安全切换（通过安全按钮，由游戏执行施法）。",
-        "命令：/sw 打开设置；/sw key <键名> 设快捷键（如 alt / f / button4）；/sw on | off 开关；/sw test 拖动预览；/sw reset 还原位置。"]),
 }
 ASSETS = {"MyForeverProfessions": ["Textures/EmptyMask.tga"]}
 

@@ -103,7 +103,7 @@ if (root / 'navigator').exists():
     portal['MyForeverNavigator'] = verify_catalog(root / 'navigator', 'MyForeverNavigator', 'https://afabiaoge.xyz/navigator/', 2)
 if (root / 'targets').exists():
     portal['MyForeverTargets'] = verify_catalog(root / 'targets', 'MyForeverTargets', 'https://afabiaoge.xyz/targets/', 2)
-for slug, addon in (('onekey', 'MyForeverOneKey'), ('sealwheel', 'MyForeverSealWheel')):
+for slug, addon in (('onekey', 'MyForeverOneKey'),):
     if (root / slug / 'latest.json').exists():
         portal[addon] = verify_catalog(root / slug, addon, f'https://afabiaoge.xyz/{slug}/', 2)
 assert render_portal(html, portal) == html, 'Stale or mismatched portal cards'

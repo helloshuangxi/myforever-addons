@@ -180,7 +180,7 @@ class ProfessionsReleaseTests(unittest.TestCase):
                     for p, raw in before.items():
                         self.assertEqual(p.read_bytes(), raw)
                     portal = (self.public/'index.html').read_text()
-                    self.assertEqual(portal.count('class="addon-card"'), 6)
+                    self.assertEqual(portal.count('class="addon-card"'), 5)
                     navigator = json.loads((self.public/'navigator/latest.json').read_text())
                     self.assertIn('data-addon="MyForeverNavigator"', portal)
                     self.assertIn('/downloads/' + navigator['download']['filename'], portal)

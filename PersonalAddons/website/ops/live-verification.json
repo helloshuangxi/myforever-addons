@@ -1,21 +1,21 @@
 {
-  "checked_at": "2026-12-05T10:23:43.150327+00:00",
+  "checked_at": "2026-12-07T07:19:57.791193+00:00",
   "status": "passed",
   "files": [
     {
       "path": "/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 11826,
-      "sha256": "bbb503065ae6faf67fcd9df8508628a6dd9437185204f59b4107b7f7052ec135",
+      "bytes": 12620,
+      "sha256": "b3dd42840c9a584b71c7cbed03ea2d14319f292a7449b0b2bd769e9da973afd1",
       "cache_control": "no-cache"
     },
     {
       "path": "/chat/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 43559,
-      "sha256": "bcfb7a502bd36e1b8a9a882f53966284e6055034b8e3a8e4c2bb22a95149d695",
+      "bytes": 44094,
+      "sha256": "fe98e392126c47fc2619b27f88b97e29a5fa69eadfcf04a21f5e3b5f52c3c090",
       "cache_control": "no-cache"
     },
     {
@@ -54,24 +54,24 @@
       "path": "/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 1954,
-      "sha256": "ca507360b3c85298bb189d0cd7fda66e769f991a9b4894076f21868886583976",
+      "bytes": 1813,
+      "sha256": "a2a745610dcbb0a8178083ffb39b377cc0453e0a641530970677aca564be0226",
       "cache_control": "no-cache"
     },
     {
       "path": "/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 42065,
-      "sha256": "12aff836dda091b49b9a0a4c83215dbac1c5aad0f00a9fec701b20d48764b15f",
+      "bytes": 44007,
+      "sha256": "05c98703142c237fc9eefce95ee3baa14a9c91b6131514f28ea76ba8f2d82ccc",
       "cache_control": "no-cache"
     },
     {
       "path": "/sitemap.xml",
       "status": 200,
       "content_type": "text/xml; charset=utf-8",
-      "bytes": 590,
-      "sha256": "0bd40026b1fa6b0e8e77d682bcb4d5dc21e918e1a7e600565863811d502c9812",
+      "bytes": 670,
+      "sha256": "ae7e20dedbfc361e182afd56548b59fd6030a2bf3410bf3b7917e5f6488e7f1b",
       "cache_control": "no-cache"
     },
     {
@@ -176,6 +176,22 @@
       "content_type": "image/png",
       "bytes": 465897,
       "sha256": "19e8555c03cbafbfd0c81ebc6e59be05ff3343c70e7079897f934da03e4de4f2",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.13-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 150313,
+      "sha256": "08c489aa4706c0818525ca98b8b149172584e24f6742e78232751977bdc35f13",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.13-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "836c9b0017914f4b32a249bf7a1bc03ac2c981c456b69141dec11081d5010418",
       "cache_control": ""
     },
     {
@@ -467,6 +483,22 @@
       "cache_control": ""
     },
     {
+      "path": "/downloads/MyForeverProfessions-0.5.1-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 131889,
+      "sha256": "96fd6ac0e6d2327b231f584dfa42ab1f7eca4a72877ee19138b52d00f33e4b61",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverProfessions-0.5.1-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 103,
+      "sha256": "ecf7931363af420f13123e1db56ad4c2740eecea06a797b901bfade05991a734",
+      "cache_control": ""
+    },
+    {
       "path": "/downloads/MyForeverProfessions-0.5.0-Trial.zip",
       "status": 200,
       "content_type": "application/zip",
@@ -608,6 +640,22 @@
       "content_type": "text/plain; charset=utf-8",
       "bytes": 103,
       "sha256": "436aa87255a0bcc2a8ccd305c3750bdc2f589633cfe4b07b0a48487095c18c5d",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverNavigator-0.9.1-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 673893,
+      "sha256": "e5729535f1f18975da08a67577acc7dcb9de22332b88d59425b9d2aab0c120ba",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverNavigator-0.9.1-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 101,
+      "sha256": "2af4c4448c7ab1a3f27f4b40864406290cdde717efa9ff742a24e740b29c9bf3",
       "cache_control": ""
     },
     {
@@ -819,6 +867,22 @@
       "cache_control": ""
     },
     {
+      "path": "/downloads/MyForeverTargets-0.3.3-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 291082,
+      "sha256": "62efe2716e456b1905de8e0f675cd94a204c97c3d4aacb17653cca390427b7e7",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverTargets-0.3.3-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 99,
+      "sha256": "c5bce28d076eecf14dd010ab17258399774d7489c9ae356a9ee2fbf1696e8ac8",
+      "cache_control": ""
+    },
+    {
       "path": "/downloads/MyForeverTargets-0.3.1-Trial.zip",
       "status": 200,
       "content_type": "application/zip",
@@ -931,27 +995,43 @@
       "cache_control": ""
     },
     {
+      "path": "/downloads/MyForeverOneKey-0.8.1-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 106176,
+      "sha256": "60164db6f35ee49fb35b100e7229e8246b88631da64cf128249d2eed3eaf5d5e",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverOneKey-0.8.1-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "74961fb0da06e4dbe93cf0b1ce30a00859d6161a71991c6c1bf7cb461d8c6cfe",
+      "cache_control": ""
+    },
+    {
       "path": "/professions/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 23445,
-      "sha256": "247b93ee4c58565b4c0da8d472d89de58c30420fad98d4848a690bedf9d3355c",
+      "bytes": 24101,
+      "sha256": "b6a45cf9934a00615874bfc667db5a43308c9de389e4e58c49ea5df262f1c2e1",
       "cache_control": "no-cache"
     },
     {
       "path": "/professions/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 1990,
-      "sha256": "4c90d6cf3c8d23fb228641812a31579cb4c56357ccb10dd29fb84c19766aec43",
+      "bytes": 2114,
+      "sha256": "77f9464fbe168a421febc4798327256b06f118ce63558f2c1b7e091205a1bb1d",
       "cache_control": "no-cache"
     },
     {
       "path": "/professions/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 18446,
-      "sha256": "d313fb81dfe734167b05428b95b2d5a63b93307725937e309402d7cb5cf2886a",
+      "bytes": 20689,
+      "sha256": "87aaada9d643bac2e33ed571ef36af4c9750e7d179b60273ed355bb4955c4e39",
       "cache_control": "no-cache"
     },
     {
@@ -966,24 +1046,24 @@
       "path": "/navigator/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 32316,
-      "sha256": "46e94b126e07c8f8288715157acf1f8cbb1a9a3051f6b99c59626bb768c5fa15",
+      "bytes": 32788,
+      "sha256": "be04daa0905bb453f26520b8367765f68e8efccf62952dea9674de4313bc96b1",
       "cache_control": "no-cache"
     },
     {
       "path": "/navigator/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 2491,
-      "sha256": "b11bdc3412b98bd198004bae7007809b211e4ad593a62f9d1b9553dcb4d6e7de",
+      "bytes": 1878,
+      "sha256": "72d8bac94c829bda372968b27d952b612a587f2bcec8ef829efd36bd1b5b2696",
       "cache_control": "no-cache"
     },
     {
       "path": "/navigator/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 33905,
-      "sha256": "135fc95caa08a47a20410a20360e9907a3e74d9caece90f9f0b185f678fed8b7",
+      "bytes": 35912,
+      "sha256": "8639010cc8b6aeedafa4c334aea95426ced159a3a9fcca5faf000cafe2bcd997",
       "cache_control": "no-cache"
     },
     {
@@ -998,24 +1078,24 @@
       "path": "/targets/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 22494,
-      "sha256": "c12087bcbbc7c2b03e67beca3ca8fcb3f09aab7e418143bf3281d990a8f864c0",
+      "bytes": 23231,
+      "sha256": "b29827e15eaf896370c0e2c62bb39262e4665649e82c91651fe5cce95d87ef33",
       "cache_control": "no-cache"
     },
     {
       "path": "/targets/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 1954,
-      "sha256": "a7db93bfa812054dffdd01e6bdbe8a7bfac3a1ab5ea92ea8114f7b72625f3291",
+      "bytes": 2240,
+      "sha256": "fa5b11ee5b6481d45b0a96cb1949db653e753406d446bb43880e8e25720106a2",
       "cache_control": "no-cache"
     },
     {
       "path": "/targets/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 19436,
-      "sha256": "d5c43377a427b8d4686b4d6fee0ad44029a5d9d4a0dca38a59a27db9717da8fd",
+      "bytes": 21809,
+      "sha256": "1278119bd17a47e62c1dc4ac9cd9351056cbd92126c38cb55ad4e68cdd68f2e4",
       "cache_control": "no-cache"
     },
     {
@@ -1027,11 +1107,35 @@
       "cache_control": "no-cache"
     },
     {
+      "path": "/onekey/",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 11401,
+      "sha256": "31a2a9903e028eb416292c51f09f48be43f064859da3dbf60b2344175400e679",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/onekey/latest.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 2218,
+      "sha256": "d182122cd32dc6e736048666c6c55c329fabe3272ec2910bce7f0b9fa33491b8",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/onekey/releases.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 2447,
+      "sha256": "8938c7d955a885b3ba8677701d7b5a248706e71532fcce3337ba4f338ea3985e",
+      "cache_control": "no-cache"
+    },
+    {
       "path": "/manager/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 19661,
-      "sha256": "94c88660aa42d665740b6eb13c6fa7bcaf5667c34a42466c2c107a69e9b0e647",
+      "bytes": 20621,
+      "sha256": "1ca646807d016f4cc4f7812dede71bfb1c4490561a8c4c1425453647e6e6e2a1",
       "cache_control": "no-cache"
     },
     {
@@ -1046,16 +1150,112 @@
       "path": "/manager/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 4725,
-      "sha256": "9f010c33eff54173b0171c83f9dab58b8cc6b1ae51da659c6f8dde57199d0d58",
+      "bytes": 4333,
+      "sha256": "d8559e533bcd68ec6bf3b6305e86268d8dda18d4e05acc780e9d9fa36bd8aec1",
       "cache_control": "no-cache"
     },
     {
       "path": "/manager/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 22445,
-      "sha256": "90901d7b7b07d25fd1f86594532cac3b2b89f86204b3d6619ef6b8b2f529587a",
+      "bytes": 27135,
+      "sha256": "9d4f162adef00cb2d0150f0cb94f3a1928fc6e2a806d12753b6b9f0227d13010",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-osx-arm64.dmg",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 50064743,
+      "sha256": "a81e339e4e80fbac17fe5038b50ea76587df97c05adf496abf4ff6068ffdd39b",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-osx-arm64.dmg.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 109,
+      "sha256": "67effa8f7274e38b27c3aa5d2d53f4658c217d4940349df83a1235bf17d3ebf5",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-win-x64-Setup.exe",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 53865633,
+      "sha256": "5f3b08ac549cdbbe1ff3120a44c302ad0d3b6870dcb174b1ecbb257849f80386",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-win-x64-Setup.exe.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 113,
+      "sha256": "bdd44a6c4bfc673b2d3dd2e5d77e4f49148bfd1e46e59224bfcb91b64d162f62",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-osx-x64.dmg",
+      "status": 200,
+      "content_type": "application/octet-stream",
+      "bytes": 52306845,
+      "sha256": "9d7cec83969cdee928f576a46a9bea590a20841050101c3adb70c53d310ee692",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/downloads/MyForeverManager-0.8.0-Trial-osx-x64.dmg.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 107,
+      "sha256": "64555283173da2ec9493ce5ad63511fcdde54d92c8e63cb675638533531096f8",
+      "cache_control": ""
+    },
+    {
+      "path": "/manager/updates/osx-arm64/MyForeverManagerApp-0.8.0-osx-arm64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 45592958,
+      "sha256": "ddd22d26c77a445145d090c34830b745314a32d6c9c50acd2d3eee56099cbf79",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/osx-arm64/releases.osx-arm64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 282,
+      "sha256": "690678a58be89947fee269364406b207519bf38e139b041d369a4674b922c70a",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/updates/win-x64/MyForeverManagerApp-0.8.0-win-x64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 46313121,
+      "sha256": "a8c01aeb7c0bc7ea1923862c928fa8285158bc7bf172466c32155b5804ac938b",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/win-x64/releases.win-x64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 280,
+      "sha256": "cc622dd56f7a4cad3997ddbf4b823c48d44a586d8c9bb77967df1f35f620afd1",
+      "cache_control": "no-cache"
+    },
+    {
+      "path": "/manager/updates/osx-x64/MyForeverManagerApp-0.8.0-osx-x64-full.nupkg",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 48225603,
+      "sha256": "1e506d45c6648c1ff0d9b9dc6171b15375c165811387e937a40d34392c39e41e",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/manager/updates/osx-x64/releases.osx-x64.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 280,
+      "sha256": "8b219502f1244b36e4ed543229addc3daad3c4b6475faf909b337dc5817e052d",
       "cache_control": "no-cache"
     },
     {
@@ -1115,14 +1315,6 @@
       "cache_control": "public, max-age=31536000, immutable"
     },
     {
-      "path": "/manager/updates/osx-arm64/releases.osx-arm64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 282,
-      "sha256": "1886f02169ea7aff4df389efe8a582c29e47ba11e5479bd4bdfd92890d758a6e",
-      "cache_control": "no-cache"
-    },
-    {
       "path": "/manager/updates/win-x64/MyForeverManagerApp-0.7.0-win-x64-full.nupkg",
       "status": 200,
       "content_type": "application/zip",
@@ -1131,28 +1323,12 @@
       "cache_control": "public, max-age=31536000, immutable"
     },
     {
-      "path": "/manager/updates/win-x64/releases.win-x64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 280,
-      "sha256": "65ef6aa07f7050ad5960fc8ce8562e60aeed60b08ef699baf5b8df2f00caf9aa",
-      "cache_control": "no-cache"
-    },
-    {
       "path": "/manager/updates/osx-x64/MyForeverManagerApp-0.7.0-osx-x64-full.nupkg",
       "status": 200,
       "content_type": "application/zip",
       "bytes": 48225439,
       "sha256": "1b91376ad7ee1d5013174f468fef0557c6ac00a5ccbae26167a84d0043bdd624",
       "cache_control": "public, max-age=31536000, immutable"
-    },
-    {
-      "path": "/manager/updates/osx-x64/releases.osx-x64.json",
-      "status": 200,
-      "content_type": "application/json",
-      "bytes": 280,
-      "sha256": "e39dd09e2c1dd2222bc8c649765c8cd3a61f882cd67daf64c5fd8b955e9e11a0",
-      "cache_control": "no-cache"
     },
     {
       "path": "/manager/downloads/MyForeverManager-0.5.0-Trial-osx-arm64.dmg",

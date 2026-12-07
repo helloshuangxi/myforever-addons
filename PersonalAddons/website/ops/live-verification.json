@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-07T07:19:57.791193+00:00",
+  "checked_at": "2026-12-07T07:46:12.133626+00:00",
   "status": "passed",
   "files": [
     {
@@ -7,15 +7,15 @@
       "status": 200,
       "content_type": "text/html; charset=utf-8",
       "bytes": 12620,
-      "sha256": "b3dd42840c9a584b71c7cbed03ea2d14319f292a7449b0b2bd769e9da973afd1",
+      "sha256": "cd9eca407fd00a9ded42a8ca2ed2ef4ae38c904a03415e6275c9c55d517c349f",
       "cache_control": "no-cache"
     },
     {
       "path": "/chat/",
       "status": 200,
       "content_type": "text/html; charset=utf-8",
-      "bytes": 44094,
-      "sha256": "fe98e392126c47fc2619b27f88b97e29a5fa69eadfcf04a21f5e3b5f52c3c090",
+      "bytes": 44523,
+      "sha256": "5cecffada5769fb596ee789205dabe78ff11f09ebf09835a0ba1b6fd9fd4679e",
       "cache_control": "no-cache"
     },
     {
@@ -54,16 +54,16 @@
       "path": "/latest.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 1813,
-      "sha256": "a2a745610dcbb0a8178083ffb39b377cc0453e0a641530970677aca564be0226",
+      "bytes": 1763,
+      "sha256": "a846206f5bb907c8146d549aab4a4d1af3fee9a9ca746ac248d433133b3fba24",
       "cache_control": "no-cache"
     },
     {
       "path": "/releases.json",
       "status": 200,
       "content_type": "application/json",
-      "bytes": 44007,
-      "sha256": "05c98703142c237fc9eefce95ee3baa14a9c91b6131514f28ea76ba8f2d82ccc",
+      "bytes": 45895,
+      "sha256": "685a36057a480df40ed182c68b9968b63bfc0e90cbd365b910c2bc7e9c094ebc",
       "cache_control": "no-cache"
     },
     {
@@ -176,6 +176,22 @@
       "content_type": "image/png",
       "bytes": 465897,
       "sha256": "19e8555c03cbafbfd0c81ebc6e59be05ff3343c70e7079897f934da03e4de4f2",
+      "cache_control": ""
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.14-Trial.zip",
+      "status": 200,
+      "content_type": "application/zip",
+      "bytes": 153537,
+      "sha256": "4f8274f8815c2fac48d188b861c22f65b7efaf748673588deccf7878d4ef47f4",
+      "cache_control": "public, max-age=31536000, immutable"
+    },
+    {
+      "path": "/downloads/MyForeverChat-0.10.14-Trial.zip.sha256",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 98,
+      "sha256": "880045c29656ee3bdbb45526d975506fe80a655a87716e8014cd4bf51cb0ff03",
       "cache_control": ""
     },
     {

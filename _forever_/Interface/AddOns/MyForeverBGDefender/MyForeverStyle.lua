@@ -1143,7 +1143,7 @@ S.layerHints = {
 }
 S.layerAddons = {
     chat = "微信式聊天", coach = "行为采集", fieldkit = "随身手册", macros = "个人宏工坊",
-    navigator = "世界向导", onekey = "一键输出", pad = "手柄躺玩", professions = "商业技能助手",
+    navigator = "世界向导", onekey = "一键输出", professions = "商业技能助手",
     sealwheel = "滚轮圣印", targets = "目标选择",
 }
 local layerList, layerByFrame, layerPending, layerButtons = {}, {}, {}, {}

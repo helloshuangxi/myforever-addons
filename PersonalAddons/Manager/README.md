@@ -38,8 +38,11 @@ Windows 包未做 Authenticode 签名；Mac 包为本地临时签名，未做 Ap
 ```bash
 dotnet tool install vpk --version 1.2.161 --tool-path /path/to/vpk-tools
 python3 packaging/build_installers.py --dotnet /path/to/dotnet --vpk /path/to/vpk-tools/vpk
+python3 ../../tools/restore_release_assets.py
 dotnet run --project Tests/MyForeverManager.Tests.csproj -c Release -- --site-root ../website/public
 dotnet run --project SelfUpdateTests/MyForeverManager.SelfUpdateTests.csproj -c Release
 ```
+
+在本目录运行测试。网站目录有 `bgdefender/latest.json` 时，测试读取配套的正式下载包。缺少该清单时，隔离测试使用临时样例并标注 `offline fixture`。运行 `dotnet run --project Tests -c Release -- --live` 可从官网检查免费插件的实际下载，在临时游戏目录验证安装、更新和恢复。
 
 完整验证与发布顺序见 [安装器与自身更新说明](packaging/INSTALLERS.md)。

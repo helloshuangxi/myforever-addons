@@ -146,10 +146,32 @@ try
         Assert(store.Load().ManagedAddons.SequenceEqual(selected));
         return Task.CompletedTask;
     });
-    await Test("BGDefender installs from its published manifest, backs up and restores only its own folder", async () =>
+    var defenderManifest = Path.Combine(site, "bgdefender", "latest.json");
+    var hasDefenderRelease = File.Exists(defenderManifest);
+    var defenderSource = hasDefenderRelease ? "published package" : "offline fixture";
+    await Test($"BGDefender ({defenderSource}) installs, backs up and restores only its own folder", async () =>
     {
-        var manifest = JsonSerializer.Deserialize<ReleaseManifest>(File.ReadAllText(Path.Combine(site, "bgdefender", "latest.json")))!;
-        var package = File.ReadAllBytes(Path.Combine(site, "downloads", manifest.Download.Filename));
+        ReleaseManifest manifest;
+        byte[] package;
+        if (hasDefenderRelease)
+        {
+            manifest = JsonSerializer.Deserialize<ReleaseManifest>(File.ReadAllText(defenderManifest))!;
+            package = File.ReadAllBytes(Path.Combine(site, "downloads", manifest.Download.Filename));
+        }
+        else
+        {
+            // The public source checkout may predate the website catalog. The
+            // --live tests below always query the real feed and download the ZIP.
+            package = Zip(
+                ("MyForeverBGDefender/MyForeverBGDefender.toc", "## Interface: 16001\n## Version: 0.2.4\nMacros.lua\n", null),
+                ("MyForeverBGDefender/Macros.lua", "-- isolated fixture\n", null));
+            manifest = WithBytes(package);
+            manifest.Name = defender.Id;
+            manifest.Version = "0.2.4";
+            manifest.Channel = "trial";
+            manifest.Download.Filename = $"{defender.Id}-{manifest.Version}-Trial.zip";
+            manifest.Download.Url = "https://afabiaoge.xyz/downloads/" + manifest.Download.Filename;
+        }
         var game = Game();
         InstallOld(game, a: defender);
         InstallOld(game, "88.0.0", targets);

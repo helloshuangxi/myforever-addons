@@ -1,6 +1,6 @@
 # 我的无限 / MyForever development
 
-七个自研魔兽插件、跨平台管理器、官网与建议服务的协作源码仓库。面向国服《魔兽世界：无限》，插件 TOC Interface 为 **16001**。源码包含已发布试用功能与仍待专项实测的候选路径；当前发行范围见 `PersonalAddons/releases/ui-20261114-RELEASE.md`。
+自研魔兽插件、跨平台管理器、官网与建议服务的协作源码仓库。面向国服《魔兽世界：无限》，插件 TOC Interface 为 **16001**。源码包含已发布试用功能与仍待专项实测的候选路径；当前发行范围见 `PersonalAddons/releases/ui-20261114-RELEASE.md`。
 
 本批星辉 UI 已获得用户界面验收及明确发布授权；[同批安装包](https://github.com/helloshuangxi/myforever-addons/releases/tag/suite-2026.11.14)，官网与管理器独立版本。管理器 0.5.0 已获用户发布授权，提供 Mac DMG、Windows 安装程序和管理器自身更新；见 [管理器发行记录](PersonalAddons/releases/manager-0.5.0-RELEASE.md)。
 
@@ -10,8 +10,8 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `_forever_/Interface/AddOns/MyForever*` | 7 个自研插件的当前源码与运行必需素材 |
-| `PersonalAddons/Manager` | .NET 10 / Avalonia 管理器，含更新与行为统计测试 |
+| `_forever_/Interface/AddOns/MyForever*` | 自研插件的当前源码与运行必需素材，包括[战场防御者](_forever_/Interface/AddOns/MyForeverBGDefender/README.md) |
+| `PersonalAddons/Manager` | [.NET 10 / Avalonia 管理器](PersonalAddons/Manager/README.md)，含插件更新与客户端自身更新测试 |
 | `PersonalAddons/website/public` | 官网 HTML/CSS/JS、公开素材、版本与发行元数据 |
 | `PersonalAddons/website/community` | Python/SQLite 建议服务及测试；没有生产数据库 |
 | `PersonalAddons/website/ops` | 发布同步、验证、部署工具与发行记录 |
@@ -33,9 +33,11 @@ python3 PersonalAddons/website/ops/test_upload_archive.py
 管理器需要 `PersonalAddons/Manager/global.json` 指定的 .NET SDK：
 
 ```bash
+python3 tools/restore_release_assets.py
 cd PersonalAddons/Manager
-dotnet run --project BehaviorTests/MyForeverManager.BehaviorTests.csproj
 dotnet build Desktop/MyForeverManager.Desktop.csproj -c Release
+dotnet run --project Tests -c Release
+dotnet run --project SelfUpdateTests -c Release
 ```
 
 ## 安装与公开发行资料

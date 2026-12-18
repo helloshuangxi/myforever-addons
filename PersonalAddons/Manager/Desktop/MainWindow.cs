@@ -194,10 +194,13 @@ public sealed partial class MainWindow : Window
         var list = new StackPanel { Spacing = 8 };
         foreach (var addon in AddonCatalog.All)
         {
+            var defaultChecked = string.IsNullOrEmpty(settings.GameDirectory)
+                ? !addon.RequiresKey
+                : settings.ManagedAddons.Contains(addon.Id);
             var selected = new CheckBox
             {
-                Content = addon.DisplayName,
-                IsChecked = string.IsNullOrEmpty(settings.GameDirectory) || settings.ManagedAddons.Contains(addon.Id),
+                Content = addon.RequiresKey ? addon.DisplayName + " · 需 Key 解锁" : addon.DisplayName,
+                IsChecked = defaultChecked,
                 FontSize = 14,
                 FontWeight = FontWeight.SemiBold
             };
@@ -230,7 +233,9 @@ public sealed partial class MainWindow : Window
                     GameDirectory = resolved,
                     ManagedAddons = selectedIds,
                     AutoUpdate = auto.IsChecked == true,
-                    AutoUpdateManager = settings.AutoUpdateManager
+                    AutoUpdateManager = settings.AutoUpdateManager,
+                    DeviceId = settings.EnsureDeviceId(),
+                    AddonKeys = new Dictionary<string, string>(settings.AddonKeys, StringComparer.Ordinal)
                 };
                 store.Save(next);
                 settings = next;
@@ -430,7 +435,9 @@ public sealed partial class MainWindow : Window
             Token.ThrowIfCancellationRequested();
             try
             {
-                var status = await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, Token), Token);
+                var key = settings.GetAddonKey(addon.Id);
+                var deviceId = settings.EnsureDeviceId();
+                var status = await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, key, deviceId, Token), Token);
                 rows[addon.Id].Update(status);
                 if (status.Error is not null) { failures++; continue; }
                 var managed = settings.ManagedAddons.Contains(addon.Id);
@@ -465,32 +472,174 @@ public sealed partial class MainWindow : Window
     private async Task InstallOneAsync(AddonDefinition addon, AddonStatus status)
     {
         if (status.Latest is null || !status.CanInstall) return;
+        var key = settings.GetAddonKey(addon.Id);
+        var deviceId = settings.EnsureDeviceId();
         var reporter = new Progress<string>(message => { SetStatus(message); rows[addon.Id].SetNotice(message); });
-        await Task.Run(() => service.InstallAsync(addon, status.Latest, settings.GameDirectory, reporter, Token), Token);
+        await Task.Run(() => service.InstallAsync(addon, status.Latest, settings.GameDirectory, reporter, Token, key, deviceId), Token);
         pending.Remove(addon.Id);
-        rows[addon.Id].Update(await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, Token), Token));
+        rows[addon.Id].Update(await Task.Run(() => service.CheckAsync(addon, settings.GameDirectory, key, deviceId, Token), Token));
         rows[addon.Id].SetNotice("安装完成，启动游戏后生效");
         SetStatus($"{addon.DisplayName} 已更新，启动游戏后生效。");
     }
 
-    private Task InstallRequestedAsync(AddonRow row) => RunAsync(async () =>
+    private async Task InstallRequestedAsync(AddonRow row)
     {
-        var status = await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, Token), Token);
-        row.Update(status);
-        if (status.Error is not null) { SetStatus(status.Error, true); return; }
-        if (!status.CanInstall) { SetStatus("当前已是最新版本。"); return; }
-        if (GameProcesses.IsGameRunning())
+        if (row.Addon.RequiresKey && string.IsNullOrWhiteSpace(settings.GetAddonKey(row.Addon.Id)))
         {
-            pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
-            SetStatus("游戏正在运行，退出游戏后将自动安装。"); return;
+            await UnlockKeyRequestedAsync(row);
+            return;
         }
-        try { await InstallOneAsync(row.Addon, status); }
-        catch (Exception) when (!Token.IsCancellationRequested && GameProcesses.IsGameRunning())
+        await RunAsync(async () =>
         {
-            pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
-            SetStatus("检测到游戏启动，安装已暂缓。退出游戏后继续。");
+            var key = settings.GetAddonKey(row.Addon.Id);
+            var deviceId = settings.EnsureDeviceId();
+            var status = await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, key, deviceId, Token), Token);
+            row.Update(status);
+            if (status.Error is not null) { SetStatus(status.Error, true); return; }
+            if (status.NeedsKey) { SetStatus("请先输入激活 Key 解锁该插件。", true); return; }
+            if (!status.CanInstall) { SetStatus("当前已是最新版本。"); return; }
+            if (GameProcesses.IsGameRunning())
+            {
+                pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
+                SetStatus("游戏正在运行，退出游戏后将自动安装。"); return;
+            }
+            try { await InstallOneAsync(row.Addon, status); }
+            catch (Exception) when (!Token.IsCancellationRequested && GameProcesses.IsGameRunning())
+            {
+                pending.Add(row.Addon.Id); row.SetNotice("等待游戏退出后安装");
+                SetStatus("检测到游戏启动，安装已暂缓。退出游戏后继续。");
+            }
+        });
+    }
+
+    private async Task UnlockKeyRequestedAsync(AddonRow row)
+    {
+        if (busy || !row.Addon.RequiresKey) return;
+        var existingKey = settings.GetAddonKey(row.Addon.Id);
+        var verifiedSuccessfully = false;
+
+        dialogOpen = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = existingKey is null ? $"解锁 {row.Addon.DisplayName}" : $"管理 {row.Addon.DisplayName} Key",
+                Width = 480,
+                SizeToContent = SizeToContent.Height,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Bg
+            };
+
+            var keyBox = new TextBox
+            {
+                Text = existingKey ?? "",
+                Watermark = "粘贴激活 Key，例如 OK-XXXX-XXXX-XXXX",
+                MinHeight = 38,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Background = Well,
+                BorderBrush = Line,
+                Foreground = Ink
+            };
+            var feedback = Text("", 12, false, Warning);
+            feedback.IsVisible = false;
+
+            var subtitle = existingKey is null
+                ? "输入从闲鱼获取的激活 Key，验证后立即解锁下载与后续自动更新（支持绑定 2 台设备）。"
+                : $"当前已绑定 Key：{ManagerSettings.MaskKey(existingKey)}。你可以输入新 Key 替换，或移除当前 Key。";
+
+            Button? verifyBtn = null;
+            Button? cancelBtn = null;
+            Button? removeBtn = null;
+
+            verifyBtn = MakeButton("验证并解锁", async () =>
+            {
+                var input = ManagerSettings.NormalizeKey(keyBox.Text ?? "");
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    feedback.Text = "请输入激活 Key。";
+                    feedback.Foreground = Warning;
+                    feedback.IsVisible = true;
+                    return;
+                }
+                verifyBtn!.IsEnabled = false;
+                if (cancelBtn is not null) cancelBtn.IsEnabled = false;
+                if (removeBtn is not null) removeBtn.IsEnabled = false;
+                keyBox.IsEnabled = false;
+                feedback.Text = "正在连接官网验证 Key…";
+                feedback.Foreground = Muted;
+                feedback.IsVisible = true;
+                try
+                {
+                    var deviceId = settings.EnsureDeviceId();
+                    var (_, keyInfo) = await Task.Run(() => service.VerifyKeyAsync(row.Addon, input, deviceId));
+                    settings.AddonKeys[row.Addon.Id] = input;
+                    if (!settings.ManagedAddons.Contains(row.Addon.Id))
+                        settings.ManagedAddons.Add(row.Addon.Id);
+                    store.Save(settings);
+                    row.SyncManagedCheck(true);
+                    verifiedSuccessfully = true;
+                    SetStatus($"{row.Addon.DisplayName} 已解锁（已绑定 {keyInfo.BoundDevices}/{keyInfo.MaxDevices} 台设备）。");
+                    dialog.Close();
+                }
+                catch (Exception ex)
+                {
+                    feedback.Text = FriendlyError(ex);
+                    feedback.Foreground = Warning;
+                    feedback.IsVisible = true;
+                    verifyBtn.IsEnabled = true;
+                    if (cancelBtn is not null) cancelBtn.IsEnabled = true;
+                    if (removeBtn is not null) removeBtn.IsEnabled = true;
+                    keyBox.IsEnabled = true;
+                }
+            }, primary: true);
+
+            cancelBtn = MakeButton("取消", () => { dialog.Close(); return Task.CompletedTask; });
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right };
+            if (existingKey is not null)
+            {
+                removeBtn = MakeButton("移除 Key", () =>
+                {
+                    settings.AddonKeys.Remove(row.Addon.Id);
+                    TrySave();
+                    SetStatus($"已移除 {row.Addon.DisplayName} 的本地 Key。");
+                    dialog.Close();
+                    return Task.CompletedTask;
+                });
+                buttons.Children.Add(removeBtn);
+            }
+            buttons.Children.Add(cancelBtn);
+            buttons.Children.Add(verifyBtn);
+
+            dialog.Content = new StackPanel
+            {
+                Margin = new Thickness(24),
+                Spacing = 14,
+                Children =
+                {
+                    Text(existingKey is null ? $"输入 Key 解锁 {row.Addon.DisplayName}" : $"{row.Addon.DisplayName} · Key 管理", 18, true),
+                    Text(subtitle, 13, false, Muted),
+                    keyBox,
+                    feedback,
+                    buttons
+                }
+            };
+            await dialog.ShowDialog(this);
         }
-    });
+        finally { dialogOpen = false; }
+
+        if (verifiedSuccessfully)
+            await InstallRequestedAsync(row);
+        else
+            await RunAsync(async () =>
+            {
+                var key = settings.GetAddonKey(row.Addon.Id);
+                var deviceId = settings.EnsureDeviceId();
+                var st = await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, key, deviceId, Token), Token);
+                row.Update(st);
+            });
+    }
 
     private async Task RestoreRequestedAsync(AddonRow row)
     {
@@ -511,7 +660,9 @@ public sealed partial class MainWindow : Window
             pending.Clear();
             var reporter = new Progress<string>(message => SetStatus(message));
             await Task.Run(() => service.RestoreAsync(row.Addon, settings.GameDirectory, reporter, Token), Token);
-            row.Update(await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, Token), Token));
+            var key = settings.GetAddonKey(row.Addon.Id);
+            var deviceId = settings.EnsureDeviceId();
+            row.Update(await Task.Run(() => service.CheckAsync(row.Addon, settings.GameDirectory, key, deviceId, Token), Token));
             SetStatus($"{row.Addon.DisplayName} 已恢复，自动更新已关闭。");
         });
     }
@@ -658,7 +809,7 @@ public sealed partial class MainWindow : Window
         private readonly MainWindow owner;
         private readonly CheckBox managed;
         private readonly TextBlock versionText, notice;
-        private readonly Button details, restore, install;
+        private readonly Button details, restore, keyButton, install;
         private AddonStatus? status;
         public AddonDefinition Addon { get; }
         public Border Surface { get; }
@@ -725,6 +876,8 @@ public sealed partial class MainWindow : Window
             details.IsVisible = false;
             restore = MakeButton("恢复", () => owner.RestoreRequestedAsync(this), compact: true);
             restore.IsVisible = false;
+            keyButton = MakeButton("输入 Key", () => owner.UnlockKeyRequestedAsync(this), compact: true);
+            keyButton.IsVisible = addon.RequiresKey;
             install = MakeButton("下载", () => owner.InstallRequestedAsync(this), compact: true);
 
             var right = new StackPanel
@@ -732,7 +885,7 @@ public sealed partial class MainWindow : Window
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
                 VerticalAlignment = VerticalAlignment.Center,
-                Children = { details, restore, install }
+                Children = { details, restore, keyButton, install }
             };
 
             var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
@@ -742,16 +895,35 @@ public sealed partial class MainWindow : Window
             Surface = MainWindow.Surface(layout, new Thickness(16, 12));
         }
 
+        public void SyncManagedCheck(bool isChecked)
+        {
+            owner.changingControls = true;
+            managed.IsChecked = isChecked;
+            owner.changingControls = false;
+        }
+
         public void Update(AddonStatus value)
         {
             status = value;
             details.IsVisible = value.Latest is not null;
+            var hasKey = Addon.RequiresKey && !string.IsNullOrWhiteSpace(owner.settings.GetAddonKey(Addon.Id));
+            keyButton.IsVisible = Addon.RequiresKey;
+            keyButton.Content = hasKey ? "Key" : "输入 Key";
+
             if (value.Error is not null)
             {
                 versionText.Text = value.InstalledVersion is null ? "未安装" : $"v{value.InstalledVersion}";
                 versionText.Foreground = Warning;
                 versionText.FontWeight = FontWeight.Normal;
                 SetNotice(value.Error, error: true);
+            }
+            else if (value.NeedsKey)
+            {
+                var latestVer = value.Latest is not null ? $"最新 v{value.Latest.Version}" : "需解锁";
+                versionText.Text = value.InstalledVersion is null ? $"需 Key 解锁 · {latestVer}" : $"v{value.InstalledVersion} · 需 Key 解锁";
+                versionText.Foreground = Warning;
+                versionText.FontWeight = FontWeight.SemiBold;
+                SetNotice("惩戒骑 / 防骑专版，输入激活 Key 后即可下载与自动更新");
             }
             else if (value.Latest is not null)
             {
@@ -783,7 +955,7 @@ public sealed partial class MainWindow : Window
                 SetNotice("暂时无法获取最新版本", error: true);
             }
 
-            install.Content = value.InstalledVersion is null ? "下载" : value.CanInstall ? "更新" : "最新";
+            install.Content = value.NeedsKey ? "解锁下载" : value.InstalledVersion is null ? "下载" : value.CanInstall ? "更新" : "最新";
             ApplyEnabledState(!owner.busy);
         }
 
@@ -795,7 +967,7 @@ public sealed partial class MainWindow : Window
 
         private void RefreshIdleNotice()
         {
-            if (status?.Error is not null) return;
+            if (status?.Error is not null || status?.NeedsKey == true) return;
             if (managed.IsChecked != true) SetNotice("未勾选，不自动维护");
             else if (status?.CanInstall == true) SetNotice(status.InstalledVersion is null ? Addon.Description : "发现新版本，可点击更新");
             else SetNotice(Addon.Description);
@@ -804,9 +976,11 @@ public sealed partial class MainWindow : Window
         public void ApplyEnabledState(bool enabled)
         {
             var isManaged = managed.IsChecked == true;
-            var canInstall = enabled && isManaged && status?.CanInstall == true;
+            var needsKeyUnlock = Addon.RequiresKey && (status?.NeedsKey == true || string.IsNullOrWhiteSpace(owner.settings.GetAddonKey(Addon.Id)));
+            var canInstall = enabled && (needsKeyUnlock || (isManaged && status?.CanInstall == true));
             managed.IsEnabled = enabled;
             details.IsEnabled = enabled && status?.Latest is not null;
+            keyButton.IsEnabled = enabled;
             install.IsEnabled = canInstall;
             install.Background = canInstall ? Accent : Raised;
             install.Foreground = canInstall ? OnAccent : Ink;

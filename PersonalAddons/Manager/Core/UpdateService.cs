@@ -24,7 +24,10 @@ public sealed class UpdateService : IDisposable
         this.isGameRunning = isGameRunning ?? GameProcesses.IsGameRunning;
     }
 
-    public async Task<AddonStatus> CheckAsync(AddonDefinition addon, string gameDirectory, CancellationToken ct = default)
+    public async Task<AddonStatus> CheckAsync(AddonDefinition addon, string gameDirectory, CancellationToken ct = default) =>
+        await CheckAsync(addon, gameDirectory, accessKey: null, deviceId: null, ct);
+
+    public async Task<AddonStatus> CheckAsync(AddonDefinition addon, string gameDirectory, string? accessKey, string? deviceId, CancellationToken ct = default)
     {
         string? installed = null;
         try
@@ -38,6 +41,19 @@ public sealed class UpdateService : IDisposable
                 Recover(game, addon, null);
             }
             installed = ReadInstalledVersion(addon, game);
+            if (addon.RequiresKey)
+            {
+                if (string.IsNullOrWhiteSpace(accessKey))
+                {
+                    var latestBytes = await GetBytesAsync(new Uri(addon.ManifestUrl), 1024 * 1024, ct);
+                    var envelope = JsonSerializer.Deserialize<KeyLatestEnvelope>(latestBytes) ?? throw new InvalidDataException("官网返回了空的版本信息。");
+                    var latest = envelope.Release ?? throw new InvalidDataException("官网未返回骑士专版信息。");
+                    ValidateManifest(addon, latest);
+                    return new(addon, installed, latest, null, IsKeyUnlocked: false);
+                }
+                var verified = await VerifyKeyAsync(addon, accessKey, deviceId ?? "", ct);
+                return new(addon, installed, verified.Release, null, IsKeyUnlocked: true, KeyInfo: verified.KeyInfo);
+            }
             var bytes = await GetBytesAsync(new Uri(addon.ManifestUrl), 1024 * 1024, ct);
             var release = JsonSerializer.Deserialize<ReleaseManifest>(bytes) ?? throw new InvalidDataException("官网返回了空的版本信息。");
             ValidateManifest(addon, release);
@@ -45,13 +61,35 @@ public sealed class UpdateService : IDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) when (e is IOException or InvalidDataException or HttpRequestException or JsonException or UnauthorizedAccessException or ArgumentException or OperationCanceledException)
-        { return new(addon, installed, null, FriendlyError(e)); }
+        { return new(addon, installed, null, FriendlyError(e), IsKeyUnlocked: !addon.RequiresKey); }
     }
 
-    public async Task InstallAsync(AddonDefinition addon, ReleaseManifest release, string gameDirectory, IProgress<string>? progress = null, CancellationToken ct = default)
+    public async Task<(ReleaseManifest Release, AddonKeyInfo KeyInfo)> VerifyKeyAsync(AddonDefinition addon, string accessKey, string deviceId, CancellationToken ct = default)
+    {
+        AddonCatalog.Require(addon);
+        if (!addon.RequiresKey || string.IsNullOrWhiteSpace(addon.KeyVerifyUrl))
+            throw new InvalidOperationException("该插件不需要 Key 验证。");
+        var normalized = ManagerSettings.NormalizeKey(accessKey);
+        if (string.IsNullOrWhiteSpace(normalized))
+            throw new InvalidDataException("请输入激活 Key。");
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { key = normalized, device_id = deviceId, client = "manager" });
+        var bytes = await PostBytesAsync(new Uri(addon.KeyVerifyUrl), payload, 1024 * 1024, ct);
+        var verified = JsonSerializer.Deserialize<KeyVerifyEnvelope>(bytes) ?? throw new InvalidDataException("Key 验证返回数据为空。");
+        if (!verified.Ok || verified.Release is null || verified.KeyInfo is null)
+            throw new InvalidDataException("Key 验证未通过，请重试。");
+        ValidateManifest(addon, verified.Release);
+        return (verified.Release, verified.KeyInfo);
+    }
+
+    public Task InstallAsync(AddonDefinition addon, ReleaseManifest release, string gameDirectory, IProgress<string>? progress = null, CancellationToken ct = default) =>
+        InstallAsync(addon, release, gameDirectory, progress, ct, accessKey: null, deviceId: null);
+
+    public async Task InstallAsync(AddonDefinition addon, ReleaseManifest release, string gameDirectory, IProgress<string>? progress, CancellationToken ct, string? accessKey, string? deviceId)
     {
         AddonCatalog.Require(addon);
         ValidateManifest(addon, release);
+        if (addon.RequiresKey && string.IsNullOrWhiteSpace(accessKey))
+            throw new InvalidOperationException("该插件需要先输入激活 Key 解锁后才能下载。");
         var game = GamePaths.Resolve(gameDirectory);
         RequireGameClosed();
         using var gate = AcquireLock(game);
@@ -60,7 +98,21 @@ public sealed class UpdateService : IDisposable
         if (installed is not null && Versions.Compare(release.Version, installed) <= 0)
             throw new InvalidOperationException("已安装相同或更高版本；管理器不会自动降级。");
         progress?.Report("下载 " + addon.DisplayName + " v" + release.Version + "…");
-        var archive = await GetBytesAsync(new Uri(release.Download.Url), release.Download.SizeBytes, ct);
+        byte[] archive;
+        if (addon.RequiresKey)
+        {
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                key = ManagerSettings.NormalizeKey(accessKey!),
+                device_id = deviceId ?? "",
+                client = "manager"
+            });
+            archive = await PostBytesAsync(new Uri(release.Download.Url), payload, release.Download.SizeBytes, ct);
+        }
+        else
+        {
+            archive = await GetBytesAsync(new Uri(release.Download.Url), release.Download.SizeBytes, ct);
+        }
         if (archive.LongLength != release.Download.SizeBytes || !Convert.ToHexString(SHA256.HashData(archive)).Equals(release.Download.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("下载包的大小或 SHA-256 校验不符，原插件未改动。请稍后重试。");
         RequireGameClosed();
@@ -143,24 +195,48 @@ public sealed class UpdateService : IDisposable
         if (release.Changes is null || release.Validation is null) throw new InvalidDataException("版本说明格式不正确。");
         var download = release.Download ?? throw new InvalidDataException("官网没有提供下载信息。");
         var filename = addon.Id + "-" + release.Version + (release.Channel == "trial" ? "-Trial" : "") + ".zip";
-        if (download.Filename != filename || download.Url != "https://afabiaoge.xyz/downloads/" + filename)
+        var expectedUrl = addon.RequiresKey
+            ? addon.KeyDownloadUrl
+            : "https://afabiaoge.xyz/downloads/" + filename;
+        if (download.Filename != filename || download.Url != expectedUrl)
             throw new InvalidDataException("下载地址不属于官网的版本化插件目录。");
         if (download.SizeBytes <= 0 || download.SizeBytes > MaximumArchiveBytes || download.Sha256 is null || !Regex.IsMatch(download.Sha256, "^[a-fA-F0-9]{64}$", RegexOptions.CultureInvariant))
             throw new InvalidDataException("官网提供的文件大小或 SHA-256 无效。");
     }
 
-    private async Task<byte[]> GetBytesAsync(Uri uri, long maximum, CancellationToken ct)
+    private Task<byte[]> GetBytesAsync(Uri uri, long maximum, CancellationToken ct) =>
+        SendBytesAsync(HttpMethod.Get, uri, null, maximum, ct);
+
+    private Task<byte[]> PostBytesAsync(Uri uri, byte[] jsonBody, long maximum, CancellationToken ct) =>
+        SendBytesAsync(HttpMethod.Post, uri, jsonBody, maximum, ct);
+
+    private async Task<byte[]> SendBytesAsync(HttpMethod method, Uri uri, byte[]? jsonBody, long maximum, CancellationToken ct)
     {
         if (uri.Scheme != "https" || uri.Host != "afabiaoge.xyz" || !uri.IsDefaultPort || uri.UserInfo.Length != 0)
             throw new InvalidDataException("仅允许通过 HTTPS 从 afabiaoge.xyz 下载。");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(90));
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        using var request = new HttpRequestMessage(method, uri);
         request.Headers.UserAgent.ParseAdd("MyForeverManager/" + ManagerVersion.Current);
         request.Headers.CacheControl = new() { NoCache = true };
+        if (jsonBody is not null)
+            request.Content = new ByteArrayContent(jsonBody) { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") { CharSet = "utf-8" } } };
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if ((int)response.StatusCode is >= 300 and < 400) throw new InvalidDataException("官网返回了重定向，已停止下载。请稍后重试。");
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            string? serverMessage = null;
+            try
+            {
+                var errRaw = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+                if (errRaw.Length is > 0 and <= 16384)
+                    serverMessage = JsonSerializer.Deserialize<ApiErrorEnvelope>(errRaw)?.Error?.Message;
+            }
+            catch { /* Ignore malformed error payload and fall back to status code. */ }
+            if (!string.IsNullOrWhiteSpace(serverMessage))
+                throw new InvalidDataException(serverMessage);
+            response.EnsureSuccessStatusCode();
+        }
         if (response.RequestMessage?.RequestUri != uri) throw new InvalidDataException("下载地址发生了变化，已停止安装。");
         if (response.Content.Headers.ContentLength > maximum) throw new InvalidDataException("下载内容超过允许的大小。");
         await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);

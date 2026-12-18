@@ -1,0 +1,11 @@
+<Bindings>
+    <Binding name="MYFOREVERBGD_1" header="MYFOREVERBGD">MyForeverBGD_Report(1)</Binding>
+    <Binding name="MYFOREVERBGD_2">MyForeverBGD_Report(2)</Binding>
+    <Binding name="MYFOREVERBGD_3">MyForeverBGD_Report(3)</Binding>
+    <Binding name="MYFOREVERBGD_4">MyForeverBGD_Report(4)</Binding>
+    <Binding name="MYFOREVERBGD_5">MyForeverBGD_Report(5)</Binding>
+    <Binding name="MYFOREVERBGD_6">MyForeverBGD_Report(6)</Binding>
+    <Binding name="MYFOREVERBGD_7">MyForeverBGD_Report(7)</Binding>
+    <Binding name="MYFOREVERBGD_8">MyForeverBGD_Report(8)</Binding>
+    <Binding name="MYFOREVERBGD_NEARBY">MyForeverBGD_Nearby()</Binding>
+</Bindings>

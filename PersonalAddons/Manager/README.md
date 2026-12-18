@@ -1,8 +1,8 @@
 # 我的无限 · 插件管理器
 
-面向 afabiaoge.xyz 的 Windows / macOS 轻量桌面程序，专注于插件下载与更新管理。支持 MyForeverChat、MyForeverProfessions、MyForeverNavigator 与 MyForeverTargets，读取官网各自的最新版本接口。
+面向 afabiaoge.xyz 的 Windows / macOS 轻量桌面程序，专注于插件下载与更新管理。支持微信式聊天、商业技能助手、世界向导、目标选择、战场防御者和一键输出（骑士专版）。仅一键输出骑士专版需要 Key。
 
-当前为 **0.7.0 试用版**：移除行为统计、AI 复盘与游戏问路功能，简化为单页插件下载与更新界面；原有游戏目录、插件勾选与自动更新设置继续保留。
+当前为 **0.10.0 试用版**。战场防御者独立读取 `/bgdefender/latest.json`。旧版升级后保留游戏目录、插件勾选和自动更新设置，要安装战场防御者请在列表中勾选。
 
 ## 玩家使用
 

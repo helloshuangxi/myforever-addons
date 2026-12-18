@@ -38,6 +38,7 @@ if (navigatorBytes is not null)
 }
 
 var targets = AddonCatalog.All.Single(x => x.Id == "MyForeverTargets");
+var defender = AddonCatalog.All.Single(x => x.Id == "MyForeverBGDefender");
 var targetsArg = Array.IndexOf(args, "--targets-zip");
 var targetsPath = targetsArg >= 0 ? Path.GetFullPath(args[targetsArg + 1]) : null;
 byte[]? targetsBytes = targetsPath is null ? null : File.ReadAllBytes(targetsPath);
@@ -124,13 +125,49 @@ void Journal(string game, bool hadOriginal, bool committed = false)
 }
 try
 {
-    await Test("five independently managed official addons include Targets and OneKey", () =>
+    await Test("six independent addons with only OneKey requiring a key", () =>
     {
-        Assert(AddonCatalog.All.Count == 5 && AddonCatalog.All.Select(x => x.Id).Distinct().Count() == 5);
-        Assert(AddonCatalog.All.Single(x => x.Id == "MyForeverOneKey").ManifestUrl == "https://afabiaoge.xyz/onekey/latest.json");
+        Assert(AddonCatalog.All.Count == 6 && AddonCatalog.All.Select(x => x.Id).Distinct().Count() == 6);
+        Assert(AddonCatalog.All.Single(x => x.RequiresKey).Id == "MyForeverOneKey");
+        Assert(defender.ManifestUrl == "https://afabiaoge.xyz/bgdefender/latest.json");
+        var oneKey = AddonCatalog.All.Single(x => x.Id == "MyForeverOneKey");
+        Assert(oneKey.RequiresKey && oneKey.ManifestUrl == "https://afabiaoge.xyz/api/onekey/latest");
+        Assert(oneKey.KeyVerifyUrl == "https://afabiaoge.xyz/api/onekey/verify");
+        Assert(oneKey.KeyDownloadUrl == "https://afabiaoge.xyz/api/onekey/download");
         Assert(navigator.ManifestUrl == "https://afabiaoge.xyz/navigator/latest.json");
         Assert(targets.ManifestUrl == "https://afabiaoge.xyz/targets/latest.json");
         return Task.CompletedTask;
+    });
+    await Test("upgrade from 0.9.0 keeps existing selection without enrolling BGDefender", () =>
+    {
+        var store = new SettingsStore(Path.Combine(suiteDirectory, "defender-migration"));
+        var selected = AddonCatalog.All.Where(x => x != defender).Select(x => x.Id).ToList();
+        store.Save(new ManagerSettings { GameDirectory = "fixture", ManagedAddons = selected });
+        Assert(store.Load().ManagedAddons.SequenceEqual(selected));
+        return Task.CompletedTask;
+    });
+    await Test("BGDefender installs from its published manifest, backs up and restores only its own folder", async () =>
+    {
+        var manifest = JsonSerializer.Deserialize<ReleaseManifest>(File.ReadAllText(Path.Combine(site, "bgdefender", "latest.json")))!;
+        var package = File.ReadAllBytes(Path.Combine(site, "downloads", manifest.Download.Filename));
+        var game = Game();
+        InstallOld(game, a: defender);
+        InstallOld(game, "88.0.0", targets);
+        var settings = Path.Combine(game, "WTF", "Account", "fixture", "MyForeverBGDefender.lua");
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        File.WriteAllText(settings, "saved fixture");
+        using var service = Service(manifest, package);
+        var status = await service.CheckAsync(defender, game);
+        Assert(status.CanInstall && !status.NeedsKey && status.Latest?.Version == manifest.Version, status.Error ?? "not installable");
+        using var busy = Service(manifest, package, () => true);
+        await Fails(() => busy.InstallAsync(defender, manifest, game), "游戏正在运行");
+        Assert(UpdateService.ReadInstalledVersion(defender, game) == "0.0.1");
+        await service.InstallAsync(defender, manifest, game);
+        Assert(UpdateService.ReadInstalledVersion(defender, game) == manifest.Version && service.HasBackup(defender, game));
+        Assert(File.Exists(Path.Combine(GamePaths.AddonsDirectory(game), defender.Id, "Macros.lua")));
+        await service.RestoreAsync(defender, game);
+        Assert(UpdateService.ReadInstalledVersion(defender, game) == "0.0.1");
+        Assert(File.ReadAllText(settings) == "saved fixture" && UpdateService.ReadInstalledVersion(targets, game) == "88.0.0");
     });
     await Test("old manager settings preserve selected addons without enrolling Navigator", () =>
     {
@@ -476,17 +513,80 @@ try
             var game = Game(); InstallOld(game); File.CreateSymbolicLink(Path.Combine(GamePaths.AddonsDirectory(game), addon.Id, "link"), "/etc/hosts");
             using var service = Service(); await Fails(() => service.InstallAsync(addon, originalRelease, game), "符号链接");
         });
+        await Test("key-gated OneKey requires key before install, verifies and installs via POST download", async () =>
+        {
+            var oneKey = AddonCatalog.All.Single(x => x.Id == "MyForeverOneKey");
+            var game = Game();
+            var payloadZip = Zip(
+                ("MyForeverOneKey/MyForeverOneKey.toc", "## Interface: 16001\n## Version: 0.10.0\nCore.lua\n", null),
+                ("MyForeverOneKey/Core.lua", "-- paladin onekey\n", null));
+            var sha = Convert.ToHexString(SHA256.HashData(payloadZip)).ToLowerInvariant();
+            var manifest = new ReleaseManifest
+            {
+                SchemaVersion = 1, Name = "MyForeverOneKey", Version = "0.10.0", Channel = "trial", PublishedAt = "2026-12-09",
+                Changes = ["惩戒骑与防骑分段"], Validation = ["模拟通过"],
+                Compatibility = new() { Product = "国服魔兽世界：无限", Client = "1.60.1", Interface = 16001 },
+                Download = new() { Filename = "MyForeverOneKey-0.10.0-Trial.zip", Url = "https://afabiaoge.xyz/api/onekey/download", SizeBytes = payloadZip.Length, Sha256 = sha }
+            };
+            using var client = new HttpClient(new Handler(req =>
+            {
+                if (req.RequestUri!.AbsolutePath == "/api/onekey/latest" && req.Method == HttpMethod.Get)
+                {
+                    var env = JsonSerializer.SerializeToUtf8Bytes(new { requires_key = true, release = manifest });
+                    return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = req, Content = new ByteArrayContent(env) };
+                }
+                if (req.RequestUri!.AbsolutePath == "/api/onekey/verify" && req.Method == HttpMethod.Post)
+                {
+                    var body = req.Content!.ReadAsStringAsync().Result;
+                    if (!body.Contains("OK-TEST-1234-5678"))
+                    {
+                        var err = JsonSerializer.SerializeToUtf8Bytes(new { error = new { code = "key_invalid", message = "Key 无效测试提示" } });
+                        return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = req, Content = new ByteArrayContent(err) };
+                    }
+                    var ok = JsonSerializer.SerializeToUtf8Bytes(new { ok = true, key_info = new { key_masked = "OK-****-****-5678", tier = "permanent", bound_devices = 1, max_devices = 2 }, release = manifest });
+                    return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = req, Content = new ByteArrayContent(ok) };
+                }
+                if (req.RequestUri!.AbsolutePath == "/api/onekey/download" && req.Method == HttpMethod.Post)
+                {
+                    var body = req.Content!.ReadAsStringAsync().Result;
+                    if (!body.Contains("OK-TEST-1234-5678"))
+                        return new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = req };
+                    return new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = req, Content = new ByteArrayContent(payloadZip) };
+                }
+                return new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = req };
+            }));
+            using var service = new UpdateService(client: client, isGameRunning: () => false);
+            // Without key: sees latest metadata, NeedsKey = true, CanInstall = false
+            var locked = await service.CheckAsync(oneKey, game);
+            Assert(locked.Error is null && locked.NeedsKey && !locked.CanInstall && locked.Latest?.Version == "0.10.0");
+            await Fails(() => service.InstallAsync(oneKey, locked.Latest!, game), "激活 Key");
+            // Invalid key surfaces friendly server error
+            await Fails(() => service.VerifyKeyAsync(oneKey, "OK-BAD0-0000-0000", "mgr-dev-0001"), "Key 无效测试提示");
+            // Valid key unlocks and installs cleanly
+            var unlocked = await service.CheckAsync(oneKey, game, "ok-test-1234-5678", "mgr-dev-0001");
+            Assert(unlocked.Error is null && !unlocked.NeedsKey && unlocked.CanInstall && unlocked.KeyInfo?.BoundDevices == 1);
+            await service.InstallAsync(oneKey, unlocked.Latest!, game, null, CancellationToken.None, "OK-TEST-1234-5678", "mgr-dev-0001");
+            Assert(UpdateService.ReadInstalledVersion(oneKey, game) == "0.10.0");
+            // Settings persist DeviceId and normalized AddonKeys
+            var store = new SettingsStore(Path.Combine(suiteDirectory, "key-settings"));
+            var st = store.Load();
+            Assert(st.DeviceId.StartsWith("mgr-"));
+            st.AddonKeys["MyForeverOneKey"] = "ok-test-1234-5678";
+            store.Save(st);
+            var reloaded = store.Load();
+            Assert(reloaded.GetAddonKey("MyForeverOneKey") == "OK-TEST-1234-5678" && reloaded.DeviceId == st.DeviceId);
+        });
     }
     if (args.Contains("--live"))
     {
-        foreach (var a in AddonCatalog.All)
+        foreach (var a in AddonCatalog.All.Where(x => !x.RequiresKey))
             await Test("live HTTPS check and install official " + a.Id + " into isolated fixture", async () =>
             {
                 var game = Game(); using var service = new UpdateService(isGameRunning: () => false);
                 var status = await service.CheckAsync(a, game); Assert(status.Error is null, status.Error ?? "");
                 await service.InstallAsync(a, status.Latest!, game); Assert(UpdateService.ReadInstalledVersion(a, game) == status.Latest!.Version);
             });
-        foreach (var a in new[] { navigator, targets })
+        foreach (var a in new[] { navigator, targets, defender })
             await Test("live HTTPS " + a.Id + " update, backup and restore in isolated fixture", async () =>
             {
                 var game = Game(); InstallOld(game, a: a);

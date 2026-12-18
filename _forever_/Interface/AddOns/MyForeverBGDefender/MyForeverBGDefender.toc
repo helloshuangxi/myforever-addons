@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: 我的无限 · |cfff2b35c战场防御者|r
+## Notes: 阿拉希盆地、战歌峡谷的守点报数和求援。左键点数字、求援或安全触发 /i 宏，右键复制。可识别附近敌方玩家。仅使用战场内的副本频道。/bgd
+## Author: Hyder
+## Version: 0.2.4
+## X-License: MIT
+## SavedVariables: MyForeverStyleDB
+## SavedVariablesPerCharacter: MyForeverBGDefenderDB
+
+MyForeverStyle.lua
+Core.lua
+Nearby.lua
+Macros.lua
+UI.lua
+Main.lua
